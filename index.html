@@ -1,0 +1,2707 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Đảo Kho Báu Cửu Chương 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Be Vietnam Pro', sans-serif;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0c2444;
+    }
+
+    #three-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .pointer-auto {
+      pointer-events: auto;
+    }
+
+    /* Hiệu ứng nút bấm nổi 3D thân thiện với trẻ em */
+    .btn-3d-gold {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #1c1917;
+      box-shadow: 0 5px 0 #b45309, 0 8px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-3d-gold:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #b45309, 0 3px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-3d-emerald {
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+      color: #ffffff;
+      box-shadow: 0 5px 0 #065f46, 0 8px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-3d-emerald:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #065f46;
+    }
+
+    .btn-3d-sky {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #ffffff;
+      box-shadow: 0 5px 0 #075985, 0 8px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-3d-sky:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #075985;
+    }
+
+    .btn-3d-rose {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      color: #ffffff;
+      box-shadow: 0 5px 0 #881337, 0 8px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-3d-rose:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #881337;
+    }
+
+    .answer-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      color: #0f172a;
+      box-shadow: 0 5px 0 #94a3b8, 0 8px 16px rgba(0, 0, 0, 0.3);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+    }
+    .answer-btn:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #94a3b8;
+    }
+    .answer-btn.correct {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 5px 0 #14532d !important;
+    }
+    .answer-btn.wrong {
+      background: linear-gradient(180deg, #f87171 0%, #dc2626 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 5px 0 #7f1d1d !important;
+    }
+
+    /* Rung màn hình khi đánh Boss */
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-8px, 5px); }
+      40% { transform: translate(8px, -5px); }
+      60% { transform: translate(-6px, -3px); }
+      80% { transform: translate(6px, 4px); }
+    }
+    .shake-effect {
+      animation: screenShake 0.35s ease-in-out;
+    }
+
+    /* Nổi bồng bềnh */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 2.6s ease-in-out infinite;
+    }
+
+    /* Thanh cuộn đẹp cho bảng học nhanh & heatmap */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(250, 204, 21, 0.5);
+      border-radius: 99px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Canvas 3D nền toàn màn hình -->
+  <canvas id="three-canvas"></canvas>
+
+  <!-- Canvas pháo hoa ăn mừng -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Lớp Giao Diện Điều Khiển -->
+  <div id="ui-layer" class="p-2 sm:p-3 md:p-4">
+
+    <!-- ================================================================== -->
+    <!-- THANH TRẠNG THÁI TRÊN CÙNG (LUÔN HIỂN THỊ KHI VÀO GAME)            -->
+    <!-- ================================================================== -->
+    <div id="top-hud" class="hidden w-full items-center justify-between gap-2 z-20">
+      <!-- Thông tin Bé & Cấp độ -->
+      <div class="pointer-auto flex items-center gap-2 bg-slate-900/80 backdrop-blur-md border-2 border-amber-400/50 rounded-2xl px-3 py-1.5 shadow-xl">
+        <button id="btn-back-map" onclick="returnToWorldMap()" class="hidden bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 border border-amber-400/50 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-extrabold mr-1">
+          🗺️ Bản đồ
+        </button>
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-lg sm:text-xl shadow">
+          🧭
+        </div>
+        <div>
+          <div id="hud-player-name" class="text-xs sm:text-sm font-black text-amber-300 leading-tight">Nhà Thám Hiểm Nhí</div>
+          <div class="flex items-center gap-2 text-[11px] font-bold text-slate-300">
+            <span>⭐ <strong id="hud-stars" class="text-yellow-400">0</strong></span>
+            <span>•</span>
+            <span>🦸 <strong id="hud-heroes" class="text-emerald-400">0/8</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bộ chọn nhanh 3 cấp độ trên bản đồ -->
+      <div id="hud-diff-switcher" class="pointer-auto hidden md:flex items-center gap-1 bg-slate-900/80 backdrop-blur-md border border-sky-400/40 rounded-2xl p-1 shadow-xl">
+        <button onclick="setDifficulty('easy')" id="hud-diff-easy" class="px-2.5 py-1 rounded-xl text-xs font-extrabold transition">🌱 Dễ</button>
+        <button onclick="setDifficulty('normal')" id="hud-diff-normal" class="px-2.5 py-1 rounded-xl text-xs font-extrabold transition">⚔️ Bình thường</button>
+        <button onclick="setDifficulty('hard')" id="hud-diff-hard" class="px-2.5 py-1 rounded-xl text-xs font-extrabold transition">🔥 Khó</button>
+      </div>
+
+      <!-- Công cụ nhanh: Bảng Vàng, Âm thanh, Cài đặt Phụ huynh -->
+      <div class="pointer-auto flex items-center gap-1.5 sm:gap-2">
+        <button onclick="openHeatmapModal()" class="bg-slate-900/80 hover:bg-slate-800 backdrop-blur-md border-2 border-emerald-400/50 text-emerald-300 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl text-xs sm:text-sm font-extrabold shadow-lg flex items-center gap-1.5">
+          <span>📊</span><span class="hidden sm:inline">Bảng Vàng</span>
+        </button>
+
+        <button onclick="toggleAudio()" id="btn-audio-toggle" title="Bật/Tắt Giọng đọc & Âm thanh" class="bg-slate-900/80 hover:bg-slate-800 backdrop-blur-md border-2 border-amber-400/50 text-amber-300 w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center text-base sm:text-lg shadow-lg">
+          🔊
+        </button>
+
+        <button onclick="openParentModal()" title="Góc Phụ Huynh & Cài đặt" class="bg-slate-900/80 hover:bg-slate-800 backdrop-blur-md border-2 border-slate-500/50 text-slate-200 w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center text-base sm:text-lg shadow-lg">
+          ⚙️
+        </button>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 1. MÀN HÌNH KHỞI ĐẦU (CHỌN TÊN & 3 CẤP ĐỘ)                         -->
+    <!-- ================================================================== -->
+    <div id="screen-start" class="pointer-auto fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 bg-slate-950/45 backdrop-blur-[3px]">
+      <div class="bg-gradient-to-b from-slate-900/95 via-indigo-950/95 to-slate-950/95 border-4 border-amber-400 rounded-3xl max-w-2xl w-full p-5 sm:p-7 text-white shadow-2xl relative overflow-y-auto max-h-[95vh]">
+        <div class="text-center">
+          <div class="inline-block bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full mb-2">
+            ✨ PHIÊU LƯU TOÁN HỌC 3D • BẢNG 2 ĐẾN 9 ✨
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 drop-shadow">
+            ĐẢO KHO BÁU CỬU CHƯƠNG
+          </h1>
+          <p class="text-xs sm:text-sm text-sky-200 mt-1.5 font-medium">
+            Giải mã phép Nhân & Chia, mở khóa 8 Anh Hùng Huyền Thoại và đánh bại Chúa Tể Hư Không!
+          </p>
+        </div>
+
+        <!-- Nhập tên nhân vật của bé -->
+        <div class="mt-4 bg-slate-800/70 border border-slate-700 rounded-2xl p-3 sm:p-4">
+          <label class="block text-xs sm:text-sm font-bold text-amber-300 mb-1.5">
+            🧒 Tên nhà thám hiểm của bé:
+          </label>
+          <input id="input-player-name" type="text" maxlength="22" placeholder="Ví dụ: Bé Minh Anh, Siêu Nhân Bi..." value="Nhà Thám Hiểm Nhí"
+            class="w-full bg-slate-950/90 border-2 border-amber-400/60 focus:border-amber-300 rounded-xl px-3.5 py-2.5 text-sm sm:text-base font-extrabold text-white outline-none" />
+        </div>
+
+        <!-- Chọn 3 cấp độ thử thách -->
+        <div class="mt-4">
+          <div class="text-xs sm:text-sm font-bold text-amber-300 mb-2">🎯 Chọn cấp độ thử thách:</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <!-- Dễ -->
+            <button onclick="selectStartDifficulty('easy')" id="start-diff-easy"
+              class="start-diff-card text-left p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-950/60 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-base sm:text-lg font-black text-emerald-300">🌱 DỄ</span>
+                  <span class="text-[10px] font-bold bg-emerald-500/30 text-emerald-200 px-2 py-0.5 rounded-full">Tập sự</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-200 mt-1.5 leading-snug">
+                  • <strong>Không giới hạn</strong> thời gian<br>
+                  • Có <strong>hình minh họa</strong> táo/kẹo<br>
+                  • 4 câu / mảnh ghép • Boss nhẹ
+                </p>
+              </div>
+            </button>
+
+            <!-- Bình thường -->
+            <button onclick="selectStartDifficulty('normal')" id="start-diff-normal"
+              class="start-diff-card text-left p-3 rounded-2xl border-2 border-slate-700 bg-slate-900/70 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-base sm:text-lg font-black text-sky-300">⚔️ BÌNH THƯỜNG</span>
+                  <span class="text-[10px] font-bold bg-sky-500/30 text-sky-200 px-2 py-0.5 rounded-full">Hiệp sĩ</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-200 mt-1.5 leading-snug">
+                  • <strong>15 giây</strong> mỗi câu hỏi<br>
+                  • Tính nhẩm trực tiếp<br>
+                  • 5 câu / mảnh ghép • Boss chuẩn
+                </p>
+              </div>
+            </button>
+
+            <!-- Khó -->
+            <button onclick="selectStartDifficulty('hard')" id="start-diff-hard"
+              class="start-diff-card text-left p-3 rounded-2xl border-2 border-slate-700 bg-slate-900/70 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-base sm:text-lg font-black text-rose-300">🔥 KHÓ</span>
+                  <span class="text-[10px] font-bold bg-rose-500/30 text-rose-200 px-2 py-0.5 rounded-full">Chiến thần</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-200 mt-1.5 leading-snug">
+                  • <strong>8 giây</strong> phản xạ siêu tốc<br>
+                  • Có câu hỏi <strong>tìm số ẩn (?)</strong><br>
+                  • 6 câu / mảnh ghép • Boss mạnh
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Nút Bắt đầu -->
+        <div class="mt-5 flex flex-col sm:flex-row gap-3 items-center justify-center">
+          <button onclick="enterWorldMap()" class="btn-3d-gold w-full sm:w-auto px-8 py-3.5 rounded-2xl text-base sm:text-lg font-black uppercase tracking-wider flex items-center justify-center gap-2">
+            <span>⛵</span><span>Ra Khơi Khám Phá Ngay!</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 2. BẢN ĐỒ ĐẠI DƯƠNG 3D (CHỌN 8 HÒN ĐẢO + ĐẢO TRÙM CUỐI)            -->
+    <!-- ================================================================== -->
+    <div id="screen-map" class="hidden flex-1 flex-col justify-between pointer-events-none">
+      <!-- Tiêu đề hướng dẫn trên bản đồ -->
+      <div class="text-center mt-1">
+        <div class="inline-block bg-slate-900/75 backdrop-blur-md border border-amber-400/40 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold text-amber-200 shadow-lg">
+          👆 Vuốt xoay đại dương 3D hoặc chọn một Hòn Đảo bên dưới để chinh phục!
+        </div>
+      </div>
+
+      <!-- Thanh chọn nhanh 9 Đảo ở cạnh dưới (cuộn ngang mượt trên cả điện thoại và iPad) -->
+      <div class="pointer-auto w-full bg-slate-950/80 backdrop-blur-md border-t-2 border-amber-400/40 p-2 sm:p-3 rounded-t-3xl shadow-2xl">
+        <div id="island-cards-strip" class="flex items-stretch gap-2.5 overflow-x-auto pb-1 px-1">
+          <!-- Render danh sách 9 đảo bằng JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 3. CỬA SỔ "HỌC NHANH BẢNG CỬU CHƯƠNG" Ở ĐẦU MỖI ĐẢO                -->
+    <!-- ================================================================== -->
+    <div id="screen-study" class="pointer-auto hidden fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-md items-center justify-center p-2 sm:p-4">
+      <div class="bg-gradient-to-b from-indigo-950 to-slate-950 border-3 border-amber-400 rounded-3xl max-w-4xl w-full max-h-[94vh] flex flex-col text-white shadow-2xl overflow-hidden">
+        <!-- Header Thư viện cổ ngữ -->
+        <div class="flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-amber-400/30">
+          <div class="flex items-center gap-2.5">
+            <span id="study-island-icon" class="text-2xl sm:text-3xl">🌲</span>
+            <div>
+              <h2 id="study-title" class="text-base sm:text-xl font-black text-amber-300">Thư Viện Cổ Ngữ • Bảng 2</h2>
+              <p id="study-subtitle" class="text-[11px] sm:text-xs text-sky-200">Chạm vào từng phép tính để nghe giọng đọc & xem hình minh họa!</p>
+            </div>
+          </div>
+          <button onclick="closeStudyScreen()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold">
+            ✕ Đóng
+          </button>
+        </div>
+
+        <!-- Thanh Tab Nhân / Chia & Nút Đọc tự động -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-900/50 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <button onclick="switchStudyTab('mul')" id="tab-study-mul" class="px-4 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-amber-400 text-slate-950 shadow">
+              ✖️ Bảng Nhân <span class="study-num-badge">2</span>
+            </button>
+            <button onclick="switchStudyTab('div')" id="tab-study-div" class="px-4 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-slate-800 text-slate-300 hover:text-white">
+              ➗ Bảng Chia <span class="study-num-badge">2</span>
+            </button>
+          </div>
+
+          <button onclick="toggleAutoReadTable()" id="btn-auto-read" class="btn-3d-sky px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
+            <span>🗣️</span><span id="auto-read-label">Đọc tự động cả bảng</span>
+          </button>
+        </div>
+
+        <!-- Nội dung chính: Chia 2 cột trên iPad/Màn ngang, xếp dọc gọn trên điện thoại -->
+        <div class="flex-1 overflow-y-auto p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
+          <!-- Cột trái: Danh sách 10 phép tính -->
+          <div id="study-list-container" class="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2 content-start">
+            <!-- Render 10 dòng phép tính -->
+          </div>
+
+          <!-- Cột phải: Bảng minh họa trực quan nhóm đồ vật -->
+          <div class="md:col-span-5 bg-slate-900/90 border-2 border-sky-400/30 rounded-2xl p-3.5 flex flex-col items-center justify-center text-center min-h-[190px]">
+            <div class="text-xs font-bold text-sky-300 uppercase tracking-wider mb-1">Minh họa trực quan</div>
+            <div id="study-visual-equation" class="text-2xl sm:text-3xl font-black text-yellow-300 mb-2">
+              2 × 1 = 2
+            </div>
+            <div id="study-visual-groups" class="flex flex-wrap items-center justify-center gap-2 my-1 max-h-[180px] overflow-y-auto">
+              <!-- Nhóm hình táo/kẹo trực quan -->
+            </div>
+            <div id="study-visual-explain" class="text-xs sm:text-sm text-emerald-300 font-semibold mt-2">
+              1 nhóm có 2 quả táo, tất cả có 2 quả táo.
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer nút bắt đầu săn mảnh ghép -->
+        <div class="px-4 py-3 bg-slate-900/95 border-t border-amber-400/30 flex items-center justify-between gap-2">
+          <button onclick="enterBossDirectlyIfUnlocked()" id="btn-study-direct-boss" class="hidden btn-3d-rose px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold">
+            👹 Đấu Boss Ngay
+          </button>
+          <button onclick="startAssemblyStageFromStudy()" class="btn-3d-emerald ml-auto px-5 sm:px-7 py-2.5 sm:py-3 rounded-2xl text-sm sm:text-base font-black uppercase tracking-wide flex items-center gap-2">
+            <span>🧩</span><span>Bắt đầu Săn Mảnh Ghép →</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 4. MÀN HÌNH SÂN KHẤU 3D: LẮP MẢNH GHÉP & ĐẤU BOSS                  -->
+    <!-- ================================================================== -->
+    <div id="screen-battle" class="hidden flex-1 flex-col justify-between pointer-events-none">
+
+      <!-- Khu vực thông tin phía trên của màn chơi trên đảo -->
+      <div class="w-full flex flex-col items-center gap-2 mt-1">
+        <!-- Thanh tiến độ 5 mảnh ghép (khi đang ở chế độ Săn Mảnh Ghép) -->
+        <div id="assembly-progress-bar" class="pointer-auto hidden bg-slate-900/85 backdrop-blur-md border-2 border-amber-400/50 rounded-2xl px-3 py-2 shadow-xl max-w-2xl w-full">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-extrabold mb-1.5">
+            <span id="assembly-hero-title" class="text-amber-300">🦸 Hiệp Sĩ Lá Xanh (Bảng 2)</span>
+            <span id="assembly-stage-label" class="text-sky-300">Chặng 1/5: Bảng Nhân Xuôi</span>
+          </div>
+          <!-- 5 ô mảnh ghép -->
+          <div id="assembly-pieces-slots" class="grid grid-cols-5 gap-1.5 sm:gap-2">
+            <!-- Render 5 mảnh ghép -->
+          </div>
+        </div>
+
+        <!-- Thanh máu HP 2 bên (khi đang ở chế độ Đấu Boss / Trùm Cuối) -->
+        <div id="boss-hp-hud" class="pointer-auto hidden bg-slate-900/85 backdrop-blur-md border-2 border-rose-500/60 rounded-2xl px-3 py-2 shadow-xl max-w-3xl w-full">
+          <div class="grid grid-cols-2 gap-3 sm:gap-6 items-center">
+            <!-- Máu Anh Hùng -->
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm font-black text-emerald-300 mb-1">
+                <span id="battle-hero-name">🦸 Hiệp Sĩ Lá Xanh</span>
+                <span id="battle-hero-hp-text">100/100</span>
+              </div>
+              <div class="w-full h-3.5 sm:h-4 bg-slate-800 rounded-full overflow-hidden border border-emerald-400/50 p-0.5">
+                <div id="battle-hero-hp-fill" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 rounded-full transition-all duration-300" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <!-- Máu Boss -->
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm font-black text-rose-300 mb-1">
+                <span id="battle-boss-name">👹 Gấu Đá Khổng Lồ</span>
+                <span id="battle-boss-hp-text">100/100</span>
+              </div>
+              <div class="w-full h-3.5 sm:h-4 bg-slate-800 rounded-full overflow-hidden border border-rose-400/50 p-0.5">
+                <div id="battle-boss-hp-fill" class="h-full bg-gradient-to-r from-red-600 to-amber-500 rounded-full transition-all duration-300" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng Câu Hỏi & 4 Đáp Án ở phần dưới màn hình (Responsive: Ngang 2 cột trên iPad, Dọc trên Phone) -->
+      <div id="quiz-dock" class="pointer-auto w-full max-w-4xl mx-auto bg-slate-950/88 backdrop-blur-md border-2 border-amber-400/70 rounded-3xl p-3 sm:p-4 shadow-2xl">
+        <!-- Thanh tiến độ câu hỏi trong chặng & Đồng hồ đếm ngược -->
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span id="quiz-step-badge" class="bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full">
+              Câu 1/4
+            </span>
+            <span id="quiz-streak-badge" class="hidden bg-orange-500/30 border border-orange-400 text-orange-300 text-xs font-extrabold px-2.5 py-0.5 rounded-full">
+              🔥 Chuỗi đúng: 0
+            </span>
+          </div>
+
+          <!-- Thanh đếm ngược thời gian (cho mức Bình thường & Khó) -->
+          <div id="quiz-timer-wrapper" class="hidden flex-1 max-w-[200px] flex items-center gap-2">
+            <span class="text-xs font-bold text-amber-300">⏱️</span>
+            <div class="flex-1 h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="quiz-timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-yellow-400 to-rose-500 transition-all duration-100" style="width: 100%"></div>
+            </div>
+            <span id="quiz-timer-text" class="text-xs font-black text-white w-6 text-right">15s</span>
+          </div>
+
+          <!-- Nút nghe lại câu hỏi & Mở bảng học nhanh -->
+          <div class="flex items-center gap-1.5">
+            <button onclick="openStudyDuringBattle()" id="btn-battle-study-help" title="Xem lại bảng cửu chương" class="bg-sky-500/20 hover:bg-sky-500/40 border border-sky-400/50 text-sky-200 px-2.5 py-1 rounded-xl text-xs font-bold">
+              📖 Bảng
+            </button>
+            <button onclick="speakCurrentQuestion()" title="Nghe đọc lại câu hỏi" class="bg-amber-500/20 hover:bg-amber-500/40 border border-amber-400/50 text-amber-300 px-2.5 py-1 rounded-xl text-xs font-bold">
+              🔊 Đọc lại
+            </button>
+          </div>
+        </div>
+
+        <!-- Bố cục câu hỏi + 4 nút đáp án: Chia 2 cột rộng rãi trên màn hình ngang (md:grid-cols-12) -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          <!-- Khung hiển thị phép tính & hình minh họa (Cấp độ Dễ) -->
+          <div class="md:col-span-6 bg-gradient-to-br from-indigo-950 to-slate-900 border-2 border-indigo-400/40 rounded-2xl p-3 text-center flex flex-col items-center justify-center min-h-[86px] sm:min-h-[104px]">
+            <div id="quiz-question-text" class="text-3xl sm:text-4xl md:text-5xl font-black text-yellow-300 tracking-wide drop-shadow">
+              2 × 3 = ?
+            </div>
+            <!-- Hình ảnh minh họa trực quan (chỉ hiện ở mức Dễ) -->
+            <div id="quiz-visual-hint" class="hidden mt-2 flex flex-wrap items-center justify-center gap-1.5 text-xs">
+            </div>
+            <!-- Phản hồi nhanh khi trả lời -->
+            <div id="quiz-feedback-text" class="text-xs sm:text-sm font-bold text-sky-200 mt-1 min-h-[18px]">
+              Chọn đáp án đúng bên cạnh nhé!
+            </div>
+          </div>
+
+          <!-- 4 Nút đáp án to rõ dễ chạm -->
+          <div id="quiz-answers-grid" class="md:col-span-6 grid grid-cols-2 gap-2.5">
+            <button onclick="submitAnswer(0)" class="answer-btn py-3 sm:py-4 rounded-2xl text-2xl sm:text-3xl font-black">6</button>
+            <button onclick="submitAnswer(1)" class="answer-btn py-3 sm:py-4 rounded-2xl text-2xl sm:text-3xl font-black">8</button>
+            <button onclick="submitAnswer(2)" class="answer-btn py-3 sm:py-4 rounded-2xl text-2xl sm:text-3xl font-black">4</button>
+            <button onclick="submitAnswer(3)" class="answer-btn py-3 sm:py-4 rounded-2xl text-2xl sm:text-3xl font-black">10</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- MODAL THÔNG BÁO HOÀN THÀNH CHẶNG / THẮNG BOSS / THUA CUỘC           -->
+  <!-- ================================================================== -->
+  <div id="result-modal" class="pointer-auto fixed inset-0 z-40 hidden bg-slate-950/80 backdrop-blur-md items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-slate-900 to-indigo-950 border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center text-white shadow-2xl">
+      <div id="res-icon" class="text-6xl mb-2 animate-bounce">🏆</div>
+      <h2 id="res-title" class="text-2xl sm:text-3xl font-black text-yellow-300">TUYỆT VỜI!</h2>
+      <p id="res-desc" class="text-sm text-sky-100 mt-2 leading-relaxed">
+        Bé đã mở khóa thành công mảnh ghép mới cho Anh Hùng!
+      </p>
+      <div id="res-reward-badge" class="mt-3 inline-block bg-amber-400/20 border border-amber-400 text-amber-300 font-extrabold text-sm px-4 py-1.5 rounded-full">
+        +50 ⭐ Ngôi Sao Trí Tuệ
+      </div>
+      <div class="mt-5 flex flex-col sm:flex-row gap-2.5 justify-center">
+        <button id="res-secondary-btn" onclick="returnToWorldMap()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 px-5 py-3 rounded-2xl font-extrabold text-sm">
+          🗺️ Về Bản Đồ
+        </button>
+        <button id="res-primary-btn" class="btn-3d-gold px-6 py-3 rounded-2xl font-black text-base uppercase tracking-wide flex-1">
+          Tiếp Tục →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- MODAL BẢNG VÀNG TIẾN ĐỘ (HEATMAP 8x8 PHÉP TÍNH ĐÃ THUỘC)           -->
+  <!-- ================================================================== -->
+  <div id="heatmap-modal" class="pointer-auto fixed inset-0 z-40 hidden bg-slate-950/85 backdrop-blur-md items-center justify-center p-3 sm:p-5">
+    <div class="bg-slate-900 border-3 border-emerald-400 rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col text-white shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-slate-950 border-b border-slate-800">
+        <div>
+          <h3 class="text-lg sm:text-xl font-black text-emerald-300">📊 Bảng Vàng Trí Tuệ (Bảng 2 → 9)</h3>
+          <p class="text-xs text-slate-400">Theo dõi các phép Nhân & Chia bé đã làm đúng nhiều lần</p>
+        </div>
+        <button onclick="closeHeatmapModal()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-xl font-bold text-sm">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3">
+        <!-- Chú thích màu sắc -->
+        <div class="flex flex-wrap items-center gap-3 text-xs font-bold">
+          <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-emerald-500 inline-block"></span> Đã thuộc lòng (≥ 3 lần đúng)</span>
+          <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-amber-400 inline-block"></span> Đang luyện tập (1–2 lần đúng)</span>
+          <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-rose-500 inline-block"></span> Cần ôn thêm (hay nhầm)</span>
+          <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-slate-800 border border-slate-600 inline-block"></span> Chưa mở</span>
+        </div>
+
+        <!-- Lưới Heatmap 8x9 -->
+        <div class="overflow-x-auto">
+          <div id="heatmap-grid" class="min-w-[540px] grid grid-cols-10 gap-1 text-center text-xs font-extrabold">
+            <!-- Render bằng JS -->
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-950 border-t border-slate-800 text-right">
+        <button onclick="closeHeatmapModal()" class="btn-3d-emerald px-5 py-2 rounded-xl text-sm font-extrabold">Đóng Bảng Vàng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- MODAL GÓC PHỤ HUYNH & CÀI ĐẶT (MỞ KHÓA XEM TRƯỚC / ĐẶT LẠI)        -->
+  <!-- ================================================================== -->
+  <div id="parent-modal" class="pointer-auto fixed inset-0 z-40 hidden bg-slate-950/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="bg-slate-900 border-3 border-amber-400/80 rounded-3xl max-w-md w-full p-5 text-white shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-lg font-black text-amber-300">⚙️ Góc Phụ Huynh & Cài Đặt</h3>
+        <button onclick="closeParentModal()" class="text-slate-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Đổi tên bé:</label>
+          <div class="flex gap-2">
+            <input id="parent-name-input" type="text" maxlength="22" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-bold text-white" />
+            <button onclick="saveParentName()" class="btn-3d-sky px-4 py-2 rounded-xl font-extrabold">Lưu</button>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800">
+          <div class="font-bold text-amber-300 mb-1">Chế độ xem trước cho Phụ huynh:</div>
+          <p class="text-xs text-slate-400 mb-2">Mở khóa toàn bộ 8 Anh Hùng và Đảo Trùm Cuối ngay lập tức để kiểm tra nội dung các màn chơi.</p>
+          <button onclick="unlockAllForPreview()" class="btn-3d-gold w-full py-2.5 rounded-xl font-black text-xs sm:text-sm">
+            🔓 Mở Khóa Tất Cả 8 Đảo & Đảo Trùm Cuối
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800">
+          <button onclick="resetAllProgress()" class="w-full bg-rose-950 hover:bg-rose-900 border border-rose-500/50 text-rose-300 py-2.5 rounded-xl font-bold text-xs">
+            🗑️ Xóa toàn bộ tiến độ để chơi lại từ đầu
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. DỮ LIỆU 8 HÒN ĐẢO – 8 ANH HÙNG – 8 BOSS – ĐẢO TRÙM CUỐI
+ * ============================================================================
+ */
+const ISLANDS_DATA = [
+  {
+    id: 0, table: 2, name: 'Đảo Rừng Xanh', icon: '🌲',
+    heroName: 'Hiệp Sĩ Lá Xanh', weaponName: 'Kiếm Mộc Linh',
+    bossName: 'Gấu Đá Khổng Lồ', bossType: 'golem',
+    themeColor: 0x22c55e, heroColor: 0x16a34a, heroAccent: 0xfacc15, bossColor: 0x57534e,
+    emojiItem: '🍎', itemName: 'quả táo',
+    pos: { x: -16, z: 8 }
+  },
+  {
+    id: 1, table: 3, name: 'Đảo Suối Nguồn', icon: '🌊',
+    heroName: 'Pháp Sư Thủy Triều', weaponName: 'Trượng Sóng Biển',
+    bossName: 'Bạch Tuộc Biển Sâu', bossType: 'octopus',
+    themeColor: 0x0ea5e9, heroColor: 0x0284c7, heroAccent: 0x67e8f9, bossColor: 0x7e22ce,
+    emojiItem: '🍬', itemName: 'viên kẹo',
+    pos: { x: -12, z: -2 }
+  },
+  {
+    id: 2, table: 4, name: 'Đảo Sa Mạc Vàng', icon: '🏜️',
+    heroName: 'Cung Thủ Bão Cát', weaponName: 'Cung Gió Lốc',
+    bossName: 'Bọ Cạp Sa Mạc', bossType: 'scorpion',
+    themeColor: 0xf59e0b, heroColor: 0xd97706, heroAccent: 0xfef08a, bossColor: 0x92400e,
+    emojiItem: '⭐', itemName: 'ngôi sao',
+    pos: { x: -4, z: -9 }
+  },
+  {
+    id: 3, table: 5, name: 'Đảo Núi Lửa', icon: '🌋',
+    heroName: 'Chiến Binh Dung Nham', weaponName: 'Búa Lửa Thiên',
+    bossName: 'Rồng Lửa Nhỏ', bossType: 'dragon',
+    themeColor: 0xef4444, heroColor: 0xdc2626, heroAccent: 0xfb923c, bossColor: 0x991b1b,
+    emojiItem: '🍓', itemName: 'quả dâu',
+    pos: { x: 6, z: -10 }
+  },
+  {
+    id: 4, table: 6, name: 'Đảo Băng Giá', icon: '❄️',
+    heroName: 'Kỵ Sĩ Băng Tuyết', weaponName: 'Khiên Băng Vĩnh Cửu',
+    bossName: 'Người Tuyết Khổng Lồ', bossType: 'yeti',
+    themeColor: 0x38bdf8, heroColor: 0x0369a1, heroAccent: 0xe0f2fe, bossColor: 0xcbd5e1,
+    emojiItem: '💎', itemName: 'viên ngọc',
+    pos: { x: 15, z: -4 }
+  },
+  {
+    id: 5, table: 7, name: 'Đảo Đỉnh Mây', icon: '⚡',
+    heroName: 'Thiên Thần Sấm Sét', weaponName: 'Thương Lôi Điện',
+    bossName: 'Chim Sấm Bão Tố', bossType: 'thunderbird',
+    themeColor: 0xa855f7, heroColor: 0x7e22ce, heroAccent: 0xfde047, bossColor: 0x3b0764,
+    emojiItem: '🍊', itemName: 'quả cam',
+    pos: { x: 15, z: 6 }
+  },
+  {
+    id: 6, table: 8, name: 'Đảo Tinh Thể', icon: '🔮',
+    heroName: 'Vệ Binh Pha Lê', weaponName: 'Gươm Ánh Sáng',
+    bossName: 'Người Máy Pha Lê', bossType: 'mech',
+    themeColor: 0xec4899, heroColor: 0xdb2777, heroAccent: 0xfbcfe8, bossColor: 0x4c1d95,
+    emojiItem: '🧁', itemName: 'chiếc bánh',
+    pos: { x: 6, z: 12 }
+  },
+  {
+    id: 7, table: 9, name: 'Đảo Cổ Đại', icon: '🏛️',
+    heroName: 'Thống Soái Hoàng Kim', weaponName: 'Đại Kiếm Thánh',
+    bossName: 'Chiến Giáp Cổ Đại', bossType: 'titan',
+    themeColor: 0xeab308, heroColor: 0xca8a04, heroAccent: 0xffffff, bossColor: 0x1e293b,
+    emojiItem: '👑', itemName: 'vương miện',
+    pos: { x: -6, z: 12 }
+  },
+  {
+    id: 8, table: 0, name: 'Thành Trì Bóng Tối (Trùm Cuối)', icon: '🏰',
+    heroName: 'Liên Minh 8 Anh Hùng', weaponName: 'Hợp Lực Nguyên Tố',
+    bossName: 'Chúa Tể Hư Không', bossType: 'overlord',
+    themeColor: 0x6d28d9, heroColor: 0xfacc15, heroAccent: 0x38bdf8, bossColor: 0x09090b,
+    emojiItem: '⚡', itemName: 'tia sáng',
+    pos: { x: 0, z: 1 }
+  }
+];
+
+const PIECE_NAMES = [
+  '1. Chân Đế',
+  '2. Giáp Thân',
+  '3. Tay Trái',
+  '4. Tay Phải',
+  '5. Đầu & Vũ Khí'
+];
+
+const STAGE_TITLES = [
+  'Chặng 1/5: Bảng Nhân Xuôi (1 → 10)',
+  'Chặng 2/5: Thử Thách Nhân Ngẫu Nhiên',
+  'Chặng 3/5: Bảng Chia Xuôi',
+  'Chặng 4/5: Thử Thách Chia Ngẫu Nhiên',
+  'Chặng 5/5: Hỗn Hợp Nhân & Chia'
+];
+
+/**
+ * ============================================================================
+ * 2. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT & ÂM THANH WEB AUDIO API
+ * ============================================================================
+ */
+class AudioVoiceSystem {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.viVoice = null;
+    this.initVoices();
+  }
+
+  initVoices() {
+    if ('speechSynthesis' in window) {
+      const load = () => {
+        const voices = window.speechSynthesis.getVoices();
+        this.viVoice = voices.find(v => v.lang.includes('vi')) || null;
+      };
+      load();
+      window.speechSynthesis.onvoiceschanged = load;
+    }
+  }
+
+  ensureCtx() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  speak(text, onEndCallback = null) {
+    if (!this.enabled || !('speechSynthesis' in window)) {
+      if (onEndCallback) setTimeout(onEndCallback, 900);
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'vi-VN';
+      if (this.viVoice) utter.voice = this.viVoice;
+      utter.rate = 0.96; // Tốc độ vừa phải, rõ ràng cho trẻ tiểu học
+      utter.pitch = 1.08;
+      if (onEndCallback) {
+        utter.onend = onEndCallback;
+        utter.onerror = onEndCallback;
+      }
+      window.speechSynthesis.speak(utter);
+    } catch (e) {
+      if (onEndCallback) setTimeout(onEndCallback, 800);
+    }
+  }
+
+  stopSpeak() {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  playClick() {
+    if (!this.enabled) return;
+    this.ensureCtx();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.05);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
+  playCorrect() {
+    if (!this.enabled) return;
+    this.ensureCtx();
+    if (!this.ctx) return;
+    const freqs = [523.25, 659.25, 783.99];
+    freqs.forEach((f, i) => {
+      const now = this.ctx.currentTime + i * 0.07;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    });
+  }
+
+  playWrong() {
+    if (!this.enabled) return;
+    this.ensureCtx();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.linearRampToValueAtTime(140, now + 0.28);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.32);
+  }
+
+  playExplosion() {
+    if (!this.enabled) return;
+    this.ensureCtx();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.38);
+    gain.gain.setValueAtTime(0.35, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.42);
+  }
+
+  playVictory() {
+    if (!this.enabled) return;
+    this.ensureCtx();
+    if (!this.ctx) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+    notes.forEach((f, i) => {
+      const now = this.ctx.currentTime + i * 0.11;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    });
+  }
+}
+
+const audio = new AudioVoiceSystem();
+
+function toggleAudio() {
+  audio.enabled = !audio.enabled;
+  if (!audio.enabled) audio.stopSpeak();
+  document.getElementById('btn-audio-toggle').textContent = audio.enabled ? '🔊' : '🔇';
+  if (audio.enabled) audio.playClick();
+}
+
+/**
+ * Chuyển số (1..100) sang cách đọc tiếng Việt tự nhiên cho bé
+ */
+function numberToVietnamese(n) {
+  if (n === 0) return 'không';
+  const units = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+  if (n < 10) return units[n];
+  if (n === 10) return 'mười';
+  if (n < 20) {
+    const u = n % 10;
+    return 'mười ' + (u === 5 ? 'lăm' : units[u]);
+  }
+  if (n === 100) return 'một trăm';
+  const tens = Math.floor(n / 10);
+  const u = n % 10;
+  let str = units[tens] + ' mươi';
+  if (u === 0) return str;
+  if (u === 1) return str + ' mốt';
+  if (u === 4) return str + ' tư';
+  if (u === 5) return str + ' lăm';
+  return str + ' ' + units[u];
+}
+
+/**
+ * ============================================================================
+ * 3. TRẠNG THÁI GAME & LƯU TRỮ LOCALSTORAGE
+ * ============================================================================
+ */
+const gameState = {
+  playerName: 'Nhà Thám Hiểm Nhí',
+  difficulty: 'easy', // 'easy' | 'normal' | 'hard'
+  stars: 0,
+  // Mỗi đảo 0..7 lưu: { pieces: 0..5, bossDefeated: boolean }
+  islandsProgress: Array.from({ length: 8 }, () => ({ pieces: 0, bossDefeated: false })),
+  finalBossDefeated: false,
+  // Heatmap lưu số lần đúng/sai của từng phép nhân a*b (key: "a_b")
+  masteryMap: {},
+
+  // Trạng thái màn chơi hiện tại
+  currentView: 'start', // 'start' | 'map' | 'assembly' | 'boss'
+  activeIslandId: 0,
+  studyTab: 'mul',
+  autoReadTimer: null,
+  autoReadIndex: 1,
+
+  // Trạng thái câu hỏi hiện tại
+  stageIndex: 0, // 0..4 (tương ứng 5 mảnh ghép)
+  questionsQueue: [],
+  currentQIndex: 0,
+  currentQuestion: null,
+  streak: 0,
+  answeringLocked: false,
+  questionTimer: null,
+  timeLeft: 0,
+  maxTimePerQ: 0,
+
+  // Trạng thái đấu Boss
+  heroHP: 100,
+  heroMaxHP: 100,
+  bossHP: 100,
+  bossMaxHP: 100
+};
+
+function saveProgress() {
+  try {
+    const payload = {
+      playerName: gameState.playerName,
+      difficulty: gameState.difficulty,
+      stars: gameState.stars,
+      islandsProgress: gameState.islandsProgress,
+      finalBossDefeated: gameState.finalBossDefeated,
+      masteryMap: gameState.masteryMap
+    };
+    localStorage.setItem('cuu_chuong_3d_save_v1', JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem('cuu_chuong_3d_save_v1');
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (data.playerName) gameState.playerName = data.playerName;
+      if (data.difficulty) gameState.difficulty = data.difficulty;
+      if (typeof data.stars === 'number') gameState.stars = data.stars;
+      if (Array.isArray(data.islandsProgress) && data.islandsProgress.length === 8) {
+        gameState.islandsProgress = data.islandsProgress;
+      }
+      if (typeof data.finalBossDefeated === 'boolean') gameState.finalBossDefeated = data.finalBossDefeated;
+      if (data.masteryMap) gameState.masteryMap = data.masteryMap;
+    }
+  } catch (e) {}
+
+  document.getElementById('input-player-name').value = gameState.playerName;
+  selectStartDifficulty(gameState.difficulty, true);
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('hud-player-name').textContent = gameState.playerName;
+  document.getElementById('hud-stars').textContent = gameState.stars;
+  const unlockedHeroes = gameState.islandsProgress.filter(p => p.pieces >= 5).length;
+  document.getElementById('hud-heroes').textContent = `${unlockedHeroes}/8`;
+
+  ['easy', 'normal', 'hard'].forEach(lv => {
+    const btn = document.getElementById(`hud-diff-${lv}`);
+    if (btn) {
+      if (lv === gameState.difficulty) {
+        btn.className = 'px-2.5 py-1 rounded-xl text-xs font-black bg-amber-400 text-slate-950 shadow';
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-xl text-xs font-bold text-slate-300 hover:text-white';
+      }
+    }
+  });
+}
+
+function selectStartDifficulty(level, silent = false) {
+  gameState.difficulty = level;
+  if (!silent) audio.playClick();
+  const styles = {
+    easy: 'border-emerald-400 bg-emerald-950/80 ring-2 ring-emerald-400',
+    normal: 'border-sky-400 bg-sky-950/80 ring-2 ring-sky-400',
+    hard: 'border-rose-400 bg-rose-950/80 ring-2 ring-rose-400'
+  };
+  ['easy', 'normal', 'hard'].forEach(lv => {
+    const el = document.getElementById(`start-diff-${lv}`);
+    if (lv === level) {
+      el.className = `start-diff-card text-left p-3 rounded-2xl border-2 transition flex flex-col justify-between ${styles[lv]}`;
+    } else {
+      el.className = 'start-diff-card text-left p-3 rounded-2xl border-2 border-slate-700 bg-slate-900/70 opacity-75 hover:opacity-100 transition flex flex-col justify-between';
+    }
+  });
+}
+
+function setDifficulty(level) {
+  gameState.difficulty = level;
+  audio.playClick();
+  saveProgress();
+  updateHUD();
+}
+
+/**
+ * ============================================================================
+ * 4. ENGINE 3D (THREE.JS): ĐẠI DƯƠNG, 9 HÒN ĐẢO, ANH HÙNG 5 MẢNH & BOSS
+ * ============================================================================
+ */
+let scene, camera, renderer;
+let oceanMesh, cloudsGroup;
+let worldMapGroup, stageArenaGroup;
+let islandMeshes = [];
+let heroModelGroup = null;
+let heroPiecesMeshes = []; // 5 mảnh ghép của Anh hùng hiện tại
+let bossModelGroup = null;
+let allianceHeroesGroup = null; // Đội hình 8 anh hùng ở Đảo Trùm Cuối
+let projectiles3D = [];
+let particles3D = [];
+
+// Biến điều khiển camera mượt mà & kéo xoay trên bản đồ
+const camTargetPos = new THREE.Vector3(0, 22, 26);
+const camLookAtTarget = new THREE.Vector3(0, 0, 1);
+const currentLookAt = new THREE.Vector3(0, 0, 1);
+let mapRotationAngle = 0;
+let isDraggingMap = false;
+let prevPointerX = 0;
+
+function initThreeEngine() {
+  const canvas = document.getElementById('three-canvas');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x38bdf8);
+  scene.fog = new THREE.FogExp2(0x7dd3fc, 0.011);
+
+  camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 250);
+  camera.position.copy(camTargetPos);
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  // Hệ thống ánh sáng ấm áp, tươi sáng
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+  scene.add(ambientLight);
+
+  const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+  dirLight.position.set(20, 35, 22);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 1024;
+  dirLight.shadow.mapSize.height = 1024;
+  scene.add(dirLight);
+
+  const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x0369a1, 0.45);
+  scene.add(hemiLight);
+
+  // Mặt biển 3D gợn sóng
+  const oceanGeo = new THREE.PlaneGeometry(240, 240, 48, 48);
+  oceanGeo.rotateX(-Math.PI / 2);
+  const oceanMat = new THREE.MeshStandardMaterial({
+    color: 0x0284c7,
+    roughness: 0.25,
+    metalness: 0.15,
+    flatShading: true
+  });
+  oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+  oceanMesh.receiveShadow = true;
+  scene.add(oceanMesh);
+
+  // Mây trắng bồng bềnh trên bầu trời
+  cloudsGroup = new THREE.Group();
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true });
+  for (let i = 0; i < 16; i++) {
+    const cloud = new THREE.Group();
+    const puffs = 3 + Math.floor(Math.random() * 3);
+    for (let p = 0; p < puffs; p++) {
+      const geo = new THREE.DodecahedronGeometry(1.4 + Math.random() * 1.1, 0);
+      const mesh = new THREE.Mesh(geo, cloudMat);
+      mesh.position.set(p * 1.5, Math.random() * 0.5, (Math.random() - 0.5) * 1.2);
+      cloud.add(mesh);
+    }
+    cloud.position.set((Math.random() - 0.5) * 90, 15 + Math.random() * 7, (Math.random() - 0.5) * 80);
+    cloudsGroup.add(cloud);
+  }
+  scene.add(cloudsGroup);
+
+  // Nhóm Bản đồ 9 hòn đảo
+  worldMapGroup = new THREE.Group();
+  scene.add(worldMapGroup);
+  buildWorldMapIslands();
+
+  // Nhóm Sân đấu trên đảo (Lắp mảnh ghép & Đấu Boss)
+  stageArenaGroup = new THREE.Group();
+  stageArenaGroup.visible = false;
+  scene.add(stageArenaGroup);
+
+  // Xử lý kéo xoay đại dương 3D bằng chuột / cảm ứng
+  canvas.addEventListener('pointerdown', (e) => {
+    if (gameState.currentView === 'map') {
+      isDraggingMap = true;
+      prevPointerX = e.clientX;
+    }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (isDraggingMap && gameState.currentView === 'map') {
+      const deltaX = e.clientX - prevPointerX;
+      prevPointerX = e.clientX;
+      mapRotationAngle += deltaX * 0.006;
+    }
+  });
+  window.addEventListener('pointerup', () => {
+    isDraggingMap = false;
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate3D();
+}
+
+/**
+ * Dựng 9 hòn đảo nổi 3D trên bản đồ đại dương
+ */
+function buildWorldMapIslands() {
+  while (worldMapGroup.children.length > 0) {
+    worldMapGroup.remove(worldMapGroup.children[0]);
+  }
+  islandMeshes = [];
+
+  ISLANDS_DATA.forEach((isl, idx) => {
+    const group = new THREE.Group();
+    const isFinal = idx === 8;
+    const radius = isFinal ? 3.4 : 2.3;
+
+    // Đế đá ngầm dưới nước
+    const rockGeo = new THREE.ConeGeometry(radius * 0.95, 3.2, 7);
+    rockGeo.rotateX(Math.PI);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x475569, flatShading: true });
+    const rock = new THREE.Mesh(rockGeo, rockMat);
+    rock.position.y = -1.3;
+    group.add(rock);
+
+    // Mặt đảo theo chủ đề màu sắc
+    const topGeo = new THREE.CylinderGeometry(radius, radius * 0.9, 0.8, 8);
+    const topMat = new THREE.MeshStandardMaterial({ color: isl.themeColor, flatShading: true });
+    const topMesh = new THREE.Mesh(topGeo, topMat);
+    topMesh.position.y = 0.4;
+    topMesh.castShadow = true;
+    topMesh.receiveShadow = true;
+    group.add(topMesh);
+
+    // Trang trí đặc trưng trên từng đảo
+    if (isFinal) {
+      // Tháp thành trì bóng tối ở đảo trung tâm
+      const towerGeo = new THREE.CylinderGeometry(1.1, 1.5, 4.2, 6);
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, flatShading: true });
+      const tower = new THREE.Mesh(towerGeo, towerMat);
+      tower.position.y = 2.6;
+      group.add(tower);
+
+      const crystalGeo = new THREE.OctahedronGeometry(0.9, 0);
+      const crystalMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x9f1239, flatShading: true });
+      const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+      crystal.position.y = 5.4;
+      group.add(crystal);
+      group.userData.floatingCrystal = crystal;
+    } else {
+      // Cây / Núi nhỏ / Tinh thể trang trí
+      const decoGeo = idx % 2 === 0 ? new THREE.ConeGeometry(0.8, 2.2, 5) : new THREE.OctahedronGeometry(0.85, 0);
+      const decoMat = new THREE.MeshStandardMaterial({ color: isl.heroAccent, flatShading: true });
+      const deco1 = new THREE.Mesh(decoGeo, decoMat);
+      deco1.position.set(-0.7, 1.6, -0.5);
+      group.add(deco1);
+
+      const deco2 = new THREE.Mesh(decoGeo, decoMat);
+      deco2.scale.set(0.7, 0.7, 0.7);
+      deco2.position.set(0.8, 1.3, 0.4);
+      group.add(deco2);
+    }
+
+    // Vòng hào quang đánh dấu trạng thái đảo
+    const ringGeo = new THREE.RingGeometry(radius + 0.25, radius + 0.55, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.y = 0.85;
+    group.add(ring);
+
+    group.position.set(isl.pos.x, 0, isl.pos.z);
+    group.userData = { ...group.userData, islandId: idx, ringMesh: ring };
+    worldMapGroup.add(group);
+    islandMeshes.push(group);
+  });
+
+  updateMapVisualStates();
+}
+
+function updateMapVisualStates() {
+  const all8Defeated = gameState.islandsProgress.every(p => p.bossDefeated);
+  islandMeshes.forEach((mesh, idx) => {
+    const ring = mesh.userData.ringMesh;
+    if (!ring) return;
+    if (idx < 8) {
+      const prog = gameState.islandsProgress[idx];
+      if (prog.bossDefeated) {
+        ring.material.color.setHex(0x22c55e); // Xanh lá: Đã chinh phục
+      } else if (prog.pieces > 0) {
+        ring.material.color.setHex(0x38bdf8); // Xanh dương: Đang lắp mảnh ghép
+      } else {
+        ring.material.color.setHex(0xfacc15); // Vàng: Sẵn sàng khám phá
+      }
+    } else {
+      // Đảo Trùm Cuối
+      ring.material.color.setHex(all8Defeated ? 0xf43f5e : 0x64748b);
+    }
+  });
+}
+
+/**
+ * Tạo mô hình 3D Anh Hùng Low-Poly gồm ĐÚNG 5 BỘ PHẬN TÁCH RỜI để lắp ghép:
+ * [0] Chân đế & Đôi chân
+ * [1] Giáp thân
+ * [2] Tay trái & Khiên
+ * [3] Tay phải
+ * [4] Đầu, Mũ giáp & Vũ khí nguyên tố
+ */
+function createHero3DModel(islandData, unlockedPiecesCount = 5) {
+  const heroGroup = new THREE.Group();
+  const pieces = [];
+
+  const solidPrimary = new THREE.MeshStandardMaterial({ color: islandData.heroColor, roughness: 0.35, flatShading: true });
+  const solidAccent = new THREE.MeshStandardMaterial({ color: islandData.heroAccent, roughness: 0.25, metalness: 0.3, flatShading: true });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, flatShading: true });
+  const ghostMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    transparent: true,
+    opacity: 0.22,
+    wireframe: false,
+    flatShading: true
+  });
+
+  // Mảnh 0: Chân đế & Đôi chân
+  const p0 = new THREE.Group();
+  const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.25, 12), solidAccent);
+  baseDisc.position.y = 0.12;
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.35), solidPrimary);
+  legL.position.set(-0.26, 0.7, 0);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.35), solidPrimary);
+  legR.position.set(0.26, 0.7, 0);
+  p0.add(baseDisc, legL, legR);
+  heroGroup.add(p0);
+  pieces.push(p0);
+
+  // Mảnh 1: Giáp thân
+  const p1 = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.15, 0.55), solidPrimary);
+  torso.position.y = 1.72;
+  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), solidAccent);
+  chestGem.position.set(0, 1.78, 0.3);
+  p1.add(torso, chestGem);
+  heroGroup.add(p1);
+  pieces.push(p1);
+
+  // Mảnh 2: Tay trái & Khiên nguyên tố
+  const p2 = new THREE.Group();
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.9, 0.28), solidPrimary);
+  armL.position.set(-0.68, 1.72, 0);
+  const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 6), solidAccent);
+  shield.rotation.x = Math.PI / 2;
+  shield.position.set(-0.82, 1.65, 0.22);
+  p2.add(armL, shield);
+  heroGroup.add(p2);
+  pieces.push(p2);
+
+  // Mảnh 3: Tay phải
+  const p3 = new THREE.Group();
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.9, 0.28), solidPrimary);
+  armR.position.set(0.68, 1.72, 0);
+  p3.add(armR);
+  heroGroup.add(p3);
+  pieces.push(p3);
+
+  // Mảnh 4: Đầu, Mũ giáp & Vũ khí thần thánh
+  const p4 = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), skinMat);
+  head.position.y = 2.65;
+  const helmet = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.55, 6), solidAccent);
+  helmet.position.y = 3.15;
+  // Vũ khí cầm tay phải
+  const weaponHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.8, 6), solidAccent);
+  weaponHandle.position.set(0.75, 2.2, 0.35);
+  weaponHandle.rotation.x = Math.PI / 5;
+  const weaponBlade = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), solidAccent);
+  weaponBlade.position.set(0.75, 2.95, 0.78);
+  p4.add(head, helmet, weaponHandle, weaponBlade);
+  heroGroup.add(p4);
+  pieces.push(p4);
+
+  // Áp dụng trạng thái mở khóa cho từng mảnh
+  pieces.forEach((pieceGroup, idx) => {
+    const isUnlocked = idx < unlockedPiecesCount;
+    pieceGroup.traverse(child => {
+      if (child.isMesh) {
+        if (!child.userData.origMat) child.userData.origMat = child.material;
+        child.material = isUnlocked ? child.userData.origMat : ghostMat;
+        child.castShadow = isUnlocked;
+      }
+    });
+  });
+
+  heroGroup.userData.pieces = pieces;
+  return heroGroup;
+}
+
+/**
+ * Tạo mô hình 3D Quái vật Boss Low-Poly cho từng đảo & Trùm Cuối
+ */
+function createBoss3DModel(islandData, isFinalOverlord = false) {
+  const bossGroup = new THREE.Group();
+  const scale = isFinalOverlord ? 1.55 : 1.15;
+
+  const mainMat = new THREE.MeshStandardMaterial({ color: islandData.bossColor, roughness: 0.4, flatShading: true });
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: isFinalOverlord ? 0xf43f5e : islandData.themeColor,
+    emissive: isFinalOverlord ? 0xbe123c : islandData.themeColor,
+    emissiveIntensity: 0.45,
+    flatShading: true
+  });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+  // Thân Boss khổng lồ
+  const body = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), mainMat);
+  body.position.y = 1.8;
+  body.castShadow = true;
+  bossGroup.add(body);
+
+  // Đầu & Sừng
+  const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.0), mainMat);
+  head.position.set(0, 3.1, 0.25);
+  bossGroup.add(head);
+
+  const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 5), glowMat);
+  hornL.position.set(-0.45, 3.85, 0.25);
+  hornL.rotation.z = 0.35;
+  const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 5), glowMat);
+  hornR.position.set(0.45, 3.85, 0.25);
+  hornR.rotation.z = -0.35;
+  bossGroup.add(hornL, hornR);
+
+  // Đôi mắt phát sáng
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.1), eyeMat);
+  eyeL.position.set(-0.26, 3.18, 0.76);
+  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.1), eyeMat);
+  eyeR.position.set(0.26, 3.18, 0.76);
+  bossGroup.add(eyeL, eyeR);
+
+  // Hai cánh tay khổng lồ
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), glowMat);
+  armL.position.set(-1.55, 1.9, 0.2);
+  armL.rotation.z = 0.25;
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), glowMat);
+  armR.position.set(1.55, 1.9, 0.2);
+  armR.rotation.z = -0.25;
+  bossGroup.add(armL, armR);
+
+  if (isFinalOverlord) {
+    // Vòng hào quang hắc ám sau lưng Chúa Tể Hư Không
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.14, 8, 24), glowMat);
+    halo.position.set(0, 2.6, -0.8);
+    bossGroup.add(halo);
+    bossGroup.userData.halo = halo;
+  }
+
+  bossGroup.scale.set(scale, scale, scale);
+  return bossGroup;
+}
+
+/**
+ * Dựng sân khấu 3D trên đảo cho chế độ Lắp Mảnh Ghép hoặc Đấu Boss
+ */
+function setupStageArena3D(islandId, mode) {
+  while (stageArenaGroup.children.length > 0) {
+    stageArenaGroup.remove(stageArenaGroup.children[0]);
+  }
+  heroModelGroup = null;
+  heroPiecesMeshes = [];
+  bossModelGroup = null;
+  allianceHeroesGroup = null;
+
+  const isl = ISLANDS_DATA[islandId];
+
+  // Đảo đấu trường lớn ở giữa biển
+  const arenaRadius = mode === 'boss' && islandId === 8 ? 8.5 : 6.2;
+  const platformGeo = new THREE.CylinderGeometry(arenaRadius, arenaRadius * 0.88, 1.2, 16);
+  const platformMat = new THREE.MeshStandardMaterial({ color: isl.themeColor, roughness: 0.45, flatShading: true });
+  const platform = new THREE.Mesh(platformGeo, platformMat);
+  platform.position.y = 0.2;
+  platform.receiveShadow = true;
+  stageArenaGroup.add(platform);
+
+  // Vòng tròn ma pháp trên mặt sân
+  const circleGeo = new THREE.RingGeometry(arenaRadius * 0.65, arenaRadius * 0.72, 32);
+  circleGeo.rotateX(-Math.PI / 2);
+  const circleMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide });
+  const circle = new THREE.Mesh(circleGeo, circleMat);
+  circle.position.y = 0.82;
+  stageArenaGroup.add(circle);
+
+  if (mode === 'assembly') {
+    // Chế độ Lắp Mảnh Ghép: Tượng Anh Hùng đứng giữa bệ thờ, camera nhìn cận cảnh
+    const unlockedCount = gameState.islandsProgress[islandId].pieces;
+    heroModelGroup = createHero3DModel(isl, unlockedCount);
+    heroModelGroup.position.set(0, 0.85, 0);
+    stageArenaGroup.add(heroModelGroup);
+    heroPiecesMeshes = heroModelGroup.userData.pieces;
+
+    camTargetPos.set(0, 4.4, 8.2);
+    camLookAtTarget.set(0, 2.0, 0);
+  } else if (mode === 'boss') {
+    if (islandId === 8) {
+      // ĐẢO TRÙM CUỐI: Đội hình 8 Anh Hùng xếp vòng cung đối đầu Chúa Tể Hư Không!
+      allianceHeroesGroup = new THREE.Group();
+      for (let i = 0; i < 8; i++) {
+        const hModel = createHero3DModel(ISLANDS_DATA[i], 5);
+        hModel.scale.set(0.68, 0.68, 0.68);
+        const angle = -0.85 + (i / 7) * 1.7;
+        const dist = 4.6;
+        hModel.position.set(-Math.cos(angle) * dist + 0.5, 0.85, Math.sin(angle) * dist);
+        hModel.rotation.y = Math.PI / 2 - angle * 0.4;
+        allianceHeroesGroup.add(hModel);
+      }
+      stageArenaGroup.add(allianceHeroesGroup);
+
+      bossModelGroup = createBoss3DModel(isl, true);
+      bossModelGroup.position.set(3.8, 0.85, 0);
+      bossModelGroup.rotation.y = -Math.PI / 2;
+      stageArenaGroup.add(bossModelGroup);
+
+      camTargetPos.set(0, 6.2, 12.5);
+      camLookAtTarget.set(0.5, 2.2, 0);
+    } else {
+      // Đấu Boss từng đảo: Anh Hùng bên trái, Boss bên phải
+      heroModelGroup = createHero3DModel(isl, 5);
+      heroModelGroup.position.set(-2.6, 0.85, 0);
+      heroModelGroup.rotation.y = Math.PI / 2;
+      stageArenaGroup.add(heroModelGroup);
+
+      bossModelGroup = createBoss3DModel(isl, false);
+      bossModelGroup.position.set(2.6, 0.85, 0);
+      bossModelGroup.rotation.y = -Math.PI / 2;
+      stageArenaGroup.add(bossModelGroup);
+
+      camTargetPos.set(0, 5.2, 10.6);
+      camLookAtTarget.set(0, 2.0, 0);
+    }
+  }
+}
+
+/**
+ * Bắn quả cầu năng lượng 3D từ người tấn công sang mục tiêu và nổ hạt 3D
+ */
+function spawnBattleProjectile3D(fromPos, toPos, colorHex, onHitCallback) {
+  const geo = new THREE.SphereGeometry(0.45, 12, 12);
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  const orb = new THREE.Mesh(geo, mat);
+  orb.position.copy(fromPos);
+  stageArenaGroup.add(orb);
+
+  projectiles3D.push({
+    mesh: orb,
+    start: fromPos.clone(),
+    end: toPos.clone(),
+    progress: 0,
+    colorHex,
+    onHit: onHitCallback
+  });
+}
+
+function spawnExplosionParticles3D(centerPos, colorHex, count = 24) {
+  const geo = new THREE.OctahedronGeometry(0.22, 0);
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  for (let i = 0; i < count; i++) {
+    const p = new THREE.Mesh(geo, mat);
+    p.position.copy(centerPos);
+    stageArenaGroup.add(p);
+    particles3D.push({
+      mesh: p,
+      vel: new THREE.Vector3(
+        (Math.random() - 0.5) * 0.35,
+        Math.random() * 0.28 + 0.08,
+        (Math.random() - 0.5) * 0.35
+      ),
+      life: 1.0
+    });
+  }
+}
+
+/**
+ * Vòng lặp hoạt ảnh 3D 60fps
+ */
+function animate3D() {
+  requestAnimationFrame(animate3D);
+  const time = performance.now() * 0.001;
+
+  // Sóng biển nhấp nhô nhẹ
+  if (oceanMesh) {
+    const posAttr = oceanMesh.geometry.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const y = Math.sin(x * 0.15 + time * 1.6) * 0.22 + Math.cos(z * 0.15 + time * 1.3) * 0.22;
+      posAttr.setY(i, y);
+    }
+    posAttr.needsUpdate = true;
+  }
+
+  // Mây trôi chậm
+  if (cloudsGroup) {
+    cloudsGroup.children.forEach((c, idx) => {
+      c.position.x += 0.015 + (idx % 3) * 0.005;
+      if (c.position.x > 50) c.position.x = -50;
+    });
+  }
+
+  // Hoạt ảnh bản đồ 9 đảo
+  if (worldMapGroup.visible) {
+    if (!isDraggingMap && gameState.currentView === 'start') {
+      mapRotationAngle += 0.003;
+    }
+    worldMapGroup.rotation.y = mapRotationAngle;
+
+    islandMeshes.forEach((isl, idx) => {
+      isl.position.y = Math.sin(time * 2 + idx) * 0.18;
+      if (isl.userData.floatingCrystal) {
+        isl.userData.floatingCrystal.rotation.y = time * 1.5;
+      }
+    });
+  }
+
+  // Hoạt ảnh sân khấu trên đảo
+  if (stageArenaGroup.visible) {
+    if (heroModelGroup) {
+      heroModelGroup.position.y = 0.85 + Math.sin(time * 3) * 0.08;
+      if (gameState.currentView === 'assembly') {
+        heroModelGroup.rotation.y = Math.sin(time * 0.9) * 0.55;
+      }
+    }
+    if (allianceHeroesGroup) {
+      allianceHeroesGroup.children.forEach((h, i) => {
+        h.position.y = 0.85 + Math.sin(time * 3.2 + i) * 0.08;
+      });
+    }
+    if (bossModelGroup) {
+      bossModelGroup.position.y = 0.85 + Math.sin(time * 2.4 + 1) * 0.12;
+      if (bossModelGroup.userData.halo) {
+        bossModelGroup.userData.halo.rotation.z = time * 1.2;
+      }
+    }
+  }
+
+  // Cập nhật quả cầu năng lượng 3D
+  for (let i = projectiles3D.length - 1; i >= 0; i--) {
+    const proj = projectiles3D[i];
+    proj.progress += 0.065;
+    if (proj.progress >= 1) {
+      stageArenaGroup.remove(proj.mesh);
+      spawnExplosionParticles3D(proj.end, proj.colorHex, 26);
+      if (proj.onHit) proj.onHit();
+      projectiles3D.splice(i, 1);
+    } else {
+      proj.mesh.position.lerpVectors(proj.start, proj.end, proj.progress);
+      proj.mesh.position.y += Math.sin(proj.progress * Math.PI) * 1.1;
+    }
+  }
+
+  // Cập nhật hạt nổ 3D
+  for (let i = particles3D.length - 1; i >= 0; i--) {
+    const pt = particles3D[i];
+    pt.life -= 0.03;
+    if (pt.life <= 0) {
+      stageArenaGroup.remove(pt.mesh);
+      particles3D.splice(i, 1);
+    } else {
+      pt.mesh.position.add(pt.vel);
+      pt.vel.y -= 0.012;
+      pt.mesh.scale.setScalar(pt.life);
+    }
+  }
+
+  // Di chuyển camera mượt mà
+  camera.position.lerp(camTargetPos, 0.07);
+  currentLookAt.lerp(camLookAtTarget, 0.08);
+  camera.lookAt(currentLookAt);
+
+  renderer.render(scene, camera);
+}
+
+/**
+ * ============================================================================
+ * 5. ĐIỀU HƯỚNG CÁC MÀN HÌNH & BẢN ĐỒ 9 HÒN ĐẢO
+ * ============================================================================
+ */
+function enterWorldMap() {
+  const inputName = document.getElementById('input-player-name').value.trim();
+  if (inputName) gameState.playerName = inputName;
+  saveProgress();
+  updateHUD();
+  audio.playClick();
+
+  document.getElementById('screen-start').classList.add('hidden');
+  document.getElementById('top-hud').classList.remove('hidden');
+  document.getElementById('top-hud').classList.add('flex');
+
+  returnToWorldMap();
+}
+
+function returnToWorldMap() {
+  stopQuestionTimer();
+  stopAutoReadTable();
+  audio.stopSpeak();
+  stopConfetti();
+
+  gameState.currentView = 'map';
+  document.getElementById('screen-map').classList.remove('hidden');
+  document.getElementById('screen-map').classList.add('flex');
+  document.getElementById('screen-battle').classList.add('hidden');
+  document.getElementById('screen-battle').classList.remove('flex');
+  document.getElementById('screen-study').classList.add('hidden');
+  document.getElementById('result-modal').classList.add('hidden');
+  document.getElementById('btn-back-map').classList.add('hidden');
+
+  worldMapGroup.visible = true;
+  stageArenaGroup.visible = false;
+  updateMapVisualStates();
+
+  camTargetPos.set(0, 22, 26);
+  camLookAtTarget.set(0, 0, 1);
+
+  renderWorldMapCards();
+}
+
+function renderWorldMapCards() {
+  const strip = document.getElementById('island-cards-strip');
+  const all8Defeated = gameState.islandsProgress.every(p => p.bossDefeated);
+
+  strip.innerHTML = ISLANDS_DATA.map((isl, idx) => {
+    if (idx < 8) {
+      const prog = gameState.islandsProgress[idx];
+      const isDone = prog.bossDefeated;
+      const borderCls = isDone
+        ? 'border-emerald-400 bg-emerald-950/80'
+        : prog.pieces > 0
+        ? 'border-sky-400 bg-sky-950/80'
+        : 'border-amber-400/70 bg-slate-900/90';
+
+      return `
+        <button onclick="selectIsland(${idx})"
+          class="flex-shrink-0 w-36 sm:w-44 p-2.5 rounded-2xl border-2 ${borderCls} text-left transition hover:scale-[1.03] active:scale-95 flex flex-col justify-between shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xl sm:text-2xl">${isl.icon}</span>
+            <span class="text-[11px] font-black px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}">
+              Bảng ${isl.table}
+            </span>
+          </div>
+          <div class="mt-1.5">
+            <div class="text-xs sm:text-sm font-black text-white truncate">${isl.name}</div>
+            <div class="text-[11px] text-amber-300 font-bold truncate">🦸 ${isl.heroName}</div>
+          </div>
+          <div class="mt-2 flex items-center justify-between text-[11px] font-extrabold">
+            <span class="text-sky-300">🧩 ${prog.pieces}/5 mảnh</span>
+            <span>${isDone ? '✅ Xong' : '👉 Vào'}</span>
+          </div>
+        </button>
+      `;
+    } else {
+      // Đảo Trùm Cuối (Đảo 9 - Tổng hợp 2-9)
+      return `
+        <button onclick="selectFinalBossIsland()"
+          class="flex-shrink-0 w-44 sm:w-52 p-2.5 rounded-2xl border-2 ${all8Defeated ? 'border-rose-400 bg-gradient-to-br from-rose-950 to-purple-950 animate-pulse' : 'border-slate-700 bg-slate-900/70 opacity-75'} text-left transition flex flex-col justify-between shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xl sm:text-2xl">🏰</span>
+            <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">
+              TỔNG HỢP 2–9
+            </span>
+          </div>
+          <div class="mt-1.5">
+            <div class="text-xs sm:text-sm font-black text-rose-300 truncate">Thành Trì Bóng Tối</div>
+            <div class="text-[11px] text-yellow-300 font-bold truncate">👹 Chúa Tể Hư Không</div>
+          </div>
+          <div class="mt-2 text-[11px] font-extrabold ${all8Defeated ? 'text-emerald-300' : 'text-slate-400'}">
+            ${all8Defeated ? '⚔️ 8 Anh Hùng Sẵn Sàng!' : '🔒 Cần cứu đủ 8 Anh Hùng'}
+          </div>
+        </button>
+      `;
+    }
+  }).join('');
+}
+
+function selectIsland(islandId) {
+  audio.playClick();
+  gameState.activeIslandId = islandId;
+  openStudyScreen(islandId);
+}
+
+function selectFinalBossIsland() {
+  const all8Defeated = gameState.islandsProgress.every(p => p.bossDefeated);
+  if (!all8Defeated) {
+    audio.playWrong();
+    audio.speak('Bé hãy giải cứu đủ tám anh hùng ở tám hòn đảo trước để mở khóa Thành Trì Bóng Tối nhé!');
+    return;
+  }
+  audio.playClick();
+  gameState.activeIslandId = 8;
+  startBossBattle(8);
+}
+
+/**
+ * ============================================================================
+ * 6. CHẾ ĐỘ "HỌC NHANH BẢNG CỬU CHƯƠNG" Ở ĐẦU MỖI ĐẢO
+ * ============================================================================
+ */
+function openStudyScreen(islandId) {
+  const isl = ISLANDS_DATA[islandId];
+  const prog = gameState.islandsProgress[islandId];
+
+  document.getElementById('study-island-icon').textContent = isl.icon;
+  document.getElementById('study-title').textContent = `Thư Viện Cổ Ngữ • Bảng ${isl.table} (${isl.name})`;
+  document.querySelectorAll('.study-num-badge').forEach(el => el.textContent = isl.table);
+
+  // Hiện nút Đấu Boss Ngay nếu bé đã lắp đủ 5/5 mảnh ghép của đảo này
+  const directBossBtn = document.getElementById('btn-study-direct-boss');
+  if (prog.pieces >= 5) {
+    directBossBtn.classList.remove('hidden');
+  } else {
+    directBossBtn.classList.add('hidden');
+  }
+
+  gameState.studyTab = 'mul';
+  switchStudyTab('mul', true);
+
+  const modal = document.getElementById('screen-study');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeStudyScreen() {
+  stopAutoReadTable();
+  audio.stopSpeak();
+  const modal = document.getElementById('screen-study');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function switchStudyTab(tab, silent = false) {
+  stopAutoReadTable();
+  if (!silent) audio.playClick();
+  gameState.studyTab = tab;
+
+  const btnMul = document.getElementById('tab-study-mul');
+  const btnDiv = document.getElementById('tab-study-div');
+  if (tab === 'mul') {
+    btnMul.className = 'px-4 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-amber-400 text-slate-950 shadow';
+    btnDiv.className = 'px-4 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-slate-800 text-slate-300 hover:text-white';
+  } else {
+    btnDiv.className = 'px-4 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-amber-400 text-slate-950 shadow';
+    btnMul.className = 'px-4 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-slate-800 text-slate-300 hover:text-white';
+  }
+
+  renderStudyTableRows();
+  highlightStudyRow(1, false);
+}
+
+function renderStudyTableRows() {
+  const n = ISLANDS_DATA[gameState.activeIslandId].table;
+  const container = document.getElementById('study-list-container');
+  let html = '';
+
+  for (let i = 1; i <= 10; i++) {
+    const eqText = gameState.studyTab === 'mul'
+      ? `${n} × ${i} = ${n * i}`
+      : `${n * i} ÷ ${n} = ${i}`;
+
+    html += `
+      <button onclick="highlightStudyRow(${i}, true)" id="study-row-${i}"
+        class="study-row-btn bg-slate-900/90 hover:bg-slate-800 border-2 border-slate-700 rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between transition">
+        <span class="text-base sm:text-lg font-black text-white">${eqText}</span>
+        <span class="text-xs text-amber-300 font-bold">🔊 Nghe</span>
+      </button>
+    `;
+  }
+  container.innerHTML = html;
+}
+
+function highlightStudyRow(i, shouldSpeak = true) {
+  const isl = ISLANDS_DATA[gameState.activeIslandId];
+  const n = isl.table;
+
+  document.querySelectorAll('.study-row-btn').forEach(btn => {
+    btn.className = 'study-row-btn bg-slate-900/90 hover:bg-slate-800 border-2 border-slate-700 rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between transition';
+  });
+  const activeBtn = document.getElementById(`study-row-${i}`);
+  if (activeBtn) {
+    activeBtn.className = 'study-row-btn bg-amber-500/25 border-2 border-amber-400 rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between shadow-lg scale-[1.02] transition';
+  }
+
+  const visualEq = document.getElementById('study-visual-equation');
+  const visualGroups = document.getElementById('study-visual-groups');
+  const visualExplain = document.getElementById('study-visual-explain');
+
+  let speakSentence = '';
+
+  if (gameState.studyTab === 'mul') {
+    const prod = n * i;
+    visualEq.textContent = `${n} × ${i} = ${prod}`;
+    speakSentence = `${numberToVietnamese(n)} nhân ${numberToVietnamese(i)} bằng ${numberToVietnamese(prod)}`;
+    visualExplain.textContent = `Lấy ${n} được ${i} lần → Tổng cộng có ${prod} ${isl.itemName}.`;
+
+    // Vẽ i nhóm, mỗi nhóm n đồ vật (tối đa 6 nhóm hiển thị chi tiết để không tràn khung)
+    const showGroups = Math.min(i, 6);
+    let groupsHtml = '';
+    for (let g = 0; g < showGroups; g++) {
+      groupsHtml += `<div class="bg-slate-800 border border-amber-400/40 rounded-xl px-2 py-1 text-sm">${isl.emojiItem.repeat(n)}</div>`;
+    }
+    if (i > 6) {
+      groupsHtml += `<div class="text-xs font-bold text-amber-300 px-2 py-1">+ ${i - 6} nhóm nữa...</div>`;
+    }
+    visualGroups.innerHTML = groupsHtml;
+  } else {
+    const dividend = n * i;
+    visualEq.textContent = `${dividend} ÷ ${n} = ${i}`;
+    speakSentence = `${numberToVietnamese(dividend)} chia ${numberToVietnamese(n)} bằng ${numberToVietnamese(i)}`;
+    visualExplain.textContent = `Chia đều ${dividend} ${isl.itemName} vào ${n} giỏ → Mỗi giỏ có ${i} ${isl.itemName}.`;
+
+    const showBaskets = Math.min(n, 6);
+    let basketsHtml = '';
+    for (let b = 0; b < showBaskets; b++) {
+      basketsHtml += `<div class="bg-slate-800 border border-sky-400/40 rounded-xl px-2 py-1 text-sm">${isl.emojiItem.repeat(Math.min(i, 6))}${i > 6 ? `(${i})` : ''}</div>`;
+    }
+    if (n > 6) {
+      basketsHtml += `<div class="text-xs font-bold text-sky-300 px-2 py-1">+ ${n - 6} giỏ nữa...</div>`;
+    }
+    visualGroups.innerHTML = basketsHtml;
+  }
+
+  if (shouldSpeak) {
+    audio.speak(speakSentence);
+  }
+}
+
+function toggleAutoReadTable() {
+  if (gameState.autoReadTimer) {
+    stopAutoReadTable();
+    return;
+  }
+  audio.playClick();
+  document.getElementById('auto-read-label').textContent = 'Dừng đọc tự động';
+  document.getElementById('btn-auto-read').className = 'btn-3d-rose px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5';
+
+  let idx = 1;
+  const readStep = () => {
+    if (idx > 10) {
+      stopAutoReadTable();
+      return;
+    }
+    highlightStudyRow(idx, false);
+    const isl = ISLANDS_DATA[gameState.activeIslandId];
+    const n = isl.table;
+    const text = gameState.studyTab === 'mul'
+      ? `${numberToVietnamese(n)} nhân ${numberToVietnamese(idx)} bằng ${numberToVietnamese(n * idx)}`
+      : `${numberToVietnamese(n * idx)} chia ${numberToVietnamese(n)} bằng ${numberToVietnamese(idx)}`;
+
+    idx++;
+    audio.speak(text, () => {
+      if (document.getElementById('auto-read-label').textContent === 'Dừng đọc tự động') {
+        gameState.autoReadTimer = setTimeout(readStep, 350);
+      }
+    });
+  };
+
+  readStep();
+}
+
+function stopAutoReadTable() {
+  if (gameState.autoReadTimer) {
+    clearTimeout(gameState.autoReadTimer);
+    gameState.autoReadTimer = null;
+  }
+  const label = document.getElementById('auto-read-label');
+  const btn = document.getElementById('btn-auto-read');
+  if (label && btn) {
+    label.textContent = 'Đọc tự động cả bảng';
+    btn.className = 'btn-3d-sky px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5';
+  }
+}
+
+function openStudyDuringBattle() {
+  stopQuestionTimer();
+  openStudyScreen(gameState.activeIslandId);
+}
+
+/**
+ * ============================================================================
+ * 7. LẮP RÁP 5 MẢNH GHÉP ANH HÙNG 3D & SINH CÂU HỎI THEO 3 CẤP ĐỘ
+ * ============================================================================
+ */
+function startAssemblyStageFromStudy() {
+  closeStudyScreen();
+  const islandId = gameState.activeIslandId;
+  const prog = gameState.islandsProgress[islandId];
+
+  // Nếu đã đủ 5 mảnh ghép thì chuyển thẳng sang Đấu Boss của đảo
+  if (prog.pieces >= 5) {
+    startBossBattle(islandId);
+    return;
+  }
+
+  gameState.currentView = 'assembly';
+  gameState.stageIndex = prog.pieces; // Chặng 0..4 tương ứng mảnh 1..5
+  gameState.streak = 0;
+
+  worldMapGroup.visible = false;
+  stageArenaGroup.visible = true;
+  setupStageArena3D(islandId, 'assembly');
+
+  document.getElementById('screen-map').classList.add('hidden');
+  document.getElementById('screen-battle').classList.remove('hidden');
+  document.getElementById('screen-battle').classList.add('flex');
+  document.getElementById('btn-back-map').classList.remove('hidden');
+  document.getElementById('btn-battle-study-help').classList.remove('hidden');
+
+  document.getElementById('assembly-progress-bar').classList.remove('hidden');
+  document.getElementById('boss-hp-hud').classList.add('hidden');
+
+  renderAssemblyProgressUI();
+  generateStageQuestions(islandId, gameState.stageIndex);
+  presentNextQuestion();
+}
+
+function enterBossDirectlyIfUnlocked() {
+  closeStudyScreen();
+  startBossBattle(gameState.activeIslandId);
+}
+
+function renderAssemblyProgressUI() {
+  const isl = ISLANDS_DATA[gameState.activeIslandId];
+  const unlocked = gameState.islandsProgress[gameState.activeIslandId].pieces;
+
+  document.getElementById('assembly-hero-title').textContent = `🦸 ${isl.heroName} (Bảng ${isl.table})`;
+  document.getElementById('assembly-stage-label').textContent = STAGE_TITLES[gameState.stageIndex] || 'Hoàn thành 5/5 mảnh!';
+
+  const slotsEl = document.getElementById('assembly-pieces-slots');
+  slotsEl.innerHTML = PIECE_NAMES.map((name, idx) => {
+    const isDone = idx < unlocked;
+    const isCurrent = idx === gameState.stageIndex;
+    const cls = isDone
+      ? 'bg-emerald-500/30 border-emerald-400 text-emerald-200'
+      : isCurrent
+      ? 'bg-amber-500/30 border-amber-400 text-yellow-300 animate-pulse'
+      : 'bg-slate-800/80 border-slate-700 text-slate-500';
+    return `
+      <div class="border rounded-xl px-1.5 py-1 text-center text-[10px] sm:text-xs font-extrabold truncate ${cls}">
+        ${isDone ? '✅' : isCurrent ? '🔨' : '🔒'} ${name}
+      </div>
+    `;
+  }).join('');
+}
+
+/**
+ * Tạo danh sách câu hỏi cho từng chặng (có áp dụng Spaced Repetition cho câu hay sai)
+ */
+function generateStageQuestions(islandId, stageIdx) {
+  const n = ISLANDS_DATA[islandId].table;
+  const countPerStage = gameState.difficulty === 'easy' ? 4 : gameState.difficulty === 'normal' ? 5 : 6;
+  const pool = [];
+
+  for (let i = 1; i <= 10; i++) {
+    if (stageIdx === 0) {
+      pool.push(buildQuestionObj(n, i, 'mul'));
+    } else if (stageIdx === 1) {
+      pool.push(buildQuestionObj(n, i, 'mul'));
+    } else if (stageIdx === 2) {
+      pool.push(buildQuestionObj(n, i, 'div'));
+    } else if (stageIdx === 3) {
+      pool.push(buildQuestionObj(n, i, 'div'));
+    } else {
+      pool.push(buildQuestionObj(n, i, i % 2 === 0 ? 'mul' : 'div'));
+    }
+  }
+
+  // Chặng 0 & 2 đi theo thứ tự tăng dần để bé dễ nắm nhịp; các chặng khác xáo trộn ngẫu nhiên
+  let ordered = (stageIdx === 0 || stageIdx === 2) ? pool : shuffleArray(pool);
+
+  // Ưu tiên đưa câu hỏi bé từng làm sai (mastery < 0) lên đầu nếu đang ở chế độ ngẫu nhiên
+  if (stageIdx !== 0 && stageIdx !== 2) {
+    ordered.sort((a, b) => {
+      const scoreA = gameState.masteryMap[`${a.a}_${a.b}`] || 0;
+      const scoreB = gameState.masteryMap[`${b.a}_${b.b}`] || 0;
+      return scoreA - scoreB;
+    });
+  }
+
+  gameState.questionsQueue = ordered.slice(0, countPerStage);
+  gameState.currentQIndex = 0;
+}
+
+/**
+ * Xây dựng 1 đối tượng câu hỏi đầy đủ: biểu thức, giọng đọc tiếng Việt, 4 đáp án, hình minh họa
+ */
+function buildQuestionObj(a, b, mode) {
+  const prod = a * b;
+  const isHard = gameState.difficulty === 'hard';
+  // Ở mức Khó, 45% câu hỏi chuyển sang dạng tìm số ẩn (?)
+  const useMissingFactor = isHard && Math.random() < 0.45;
+
+  let displayStr = '';
+  let speakStr = '';
+  let correctAnswer = 0;
+  let distractors = new Set();
+
+  if (mode === 'mul') {
+    if (useMissingFactor) {
+      displayStr = `${a} × ? = ${prod}`;
+      speakStr = `${numberToVietnamese(a)} nhân mấy bằng ${numberToVietnamese(prod)}?`;
+      correctAnswer = b;
+      [b - 1, b + 1, b + 2, 10 - b].forEach(v => { if (v > 0 && v !== correctAnswer) distractors.add(v); });
+    } else {
+      displayStr = `${a} × ${b} = ?`;
+      speakStr = `${numberToVietnamese(a)} nhân ${numberToVietnamese(b)} bằng mấy?`;
+      correctAnswer = prod;
+      [prod + a, prod - a, prod + b, prod + 2, prod - 1].forEach(v => { if (v > 0 && v !== correctAnswer) distractors.add(v); });
+    }
+  } else {
+    if (useMissingFactor) {
+      displayStr = `? ÷ ${a} = ${b}`;
+      speakStr = `Mấy chia ${numberToVietnamese(a)} bằng ${numberToVietnamese(b)}?`;
+      correctAnswer = prod;
+      [prod + a, prod - a, prod + 2, prod - 2].forEach(v => { if (v > 0 && v !== correctAnswer) distractors.add(v); });
+    } else {
+      displayStr = `${prod} ÷ ${a} = ?`;
+      speakStr = `${numberToVietnamese(prod)} chia ${numberToVietnamese(a)} bằng mấy?`;
+      correctAnswer = b;
+      [b - 1, b + 1, b + 2, a].forEach(v => { if (v > 0 && v !== correctAnswer) distractors.add(v); });
+    }
+  }
+
+  while (distractors.size < 3) {
+    const rand = Math.max(1, correctAnswer + (Math.floor(Math.random() * 9) - 4));
+    if (rand !== correctAnswer) distractors.add(rand);
+  }
+
+  const options = shuffleArray([correctAnswer, ...Array.from(distractors).slice(0, 3)]);
+
+  return {
+    a, b, mode,
+    displayStr,
+    speakStr,
+    correctAnswer,
+    options,
+    fullExplainSpeak: mode === 'mul'
+      ? `${numberToVietnamese(a)} nhân ${numberToVietnamese(b)} bằng ${numberToVietnamese(prod)}`
+      : `${numberToVietnamese(prod)} chia ${numberToVietnamese(a)} bằng ${numberToVietnamese(b)}`
+  };
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Hiển thị câu hỏi hiện tại lên giao diện & tự động đọc giọng tiếng Việt
+ */
+function presentNextQuestion() {
+  stopQuestionTimer();
+  gameState.answeringLocked = false;
+
+  if (gameState.currentView === 'assembly' && gameState.currentQIndex >= gameState.questionsQueue.length) {
+    completeCurrentAssemblyPiece();
+    return;
+  }
+
+  // Nếu ở chế độ Đấu Boss, tự động sinh thêm câu hỏi nếu hết hàng đợi
+  if (gameState.currentView === 'boss' && gameState.currentQIndex >= gameState.questionsQueue.length) {
+    generateBossQuestions(gameState.activeIslandId);
+  }
+
+  const q = gameState.questionsQueue[gameState.currentQIndex];
+  gameState.currentQuestion = q;
+
+  // Cập nhật huy hiệu tiến độ
+  const stepBadge = document.getElementById('quiz-step-badge');
+  if (gameState.currentView === 'assembly') {
+    stepBadge.textContent = `Câu ${gameState.currentQIndex + 1}/${gameState.questionsQueue.length}`;
+  } else {
+    stepBadge.textContent = `Lượt tấn công #${gameState.currentQIndex + 1}`;
+  }
+
+  const streakBadge = document.getElementById('quiz-streak-badge');
+  if (gameState.streak >= 2) {
+    streakBadge.classList.remove('hidden');
+    streakBadge.textContent = `🔥 Chuỗi đúng: ${gameState.streak}`;
+  } else {
+    streakBadge.classList.add('hidden');
+  }
+
+  document.getElementById('quiz-question-text').textContent = q.displayStr;
+  document.getElementById('quiz-feedback-text').textContent = 'Chạm vào đáp án đúng nhé!';
+  document.getElementById('quiz-feedback-text').className = 'text-xs sm:text-sm font-bold text-sky-200 mt-1 min-h-[18px]';
+
+  // Hình minh họa trực quan cho cấp độ Dễ
+  const hintBox = document.getElementById('quiz-visual-hint');
+  if (gameState.difficulty === 'easy') {
+    hintBox.classList.remove('hidden');
+    const isl = ISLANDS_DATA[gameState.activeIslandId === 8 ? (q.a - 2) : gameState.activeIslandId];
+    const groupsCount = Math.min(q.b, 5);
+    let hintHtml = '';
+    for (let g = 0; g < groupsCount; g++) {
+      hintHtml += `<span class="bg-slate-800/90 border border-amber-400/40 px-1.5 py-0.5 rounded-lg">${isl.emojiItem.repeat(q.a)}</span>`;
+    }
+    if (q.b > 5) hintHtml += `<span class="text-amber-300 font-bold">+${q.b - 5} nhóm</span>`;
+    hintBox.innerHTML = hintHtml;
+  } else {
+    hintBox.classList.add('hidden');
+  }
+
+  // Render 4 nút đáp án
+  const grid = document.getElementById('quiz-answers-grid');
+  grid.innerHTML = q.options.map((val, idx) => `
+    <button onclick="submitAnswer(${idx})" id="ans-btn-${idx}"
+      class="answer-btn py-2.5 sm:py-3.5 rounded-2xl text-2xl sm:text-3xl font-black">
+      ${val}
+    </button>
+  `).join('');
+
+  // Tự động đọc câu hỏi bằng giọng tiếng Việt
+  speakCurrentQuestion();
+
+  // Khởi động bộ đếm thời gian nếu ở mức Bình thường (15s) hoặc Khó (8s)
+  const timerWrap = document.getElementById('quiz-timer-wrapper');
+  if (gameState.difficulty === 'easy') {
+    timerWrap.classList.add('hidden');
+  } else {
+    timerWrap.classList.remove('hidden');
+    gameState.maxTimePerQ = gameState.difficulty === 'normal' ? 15 : 8;
+    gameState.timeLeft = gameState.maxTimePerQ;
+    updateTimerBarUI();
+
+    gameState.questionTimer = setInterval(() => {
+      gameState.timeLeft -= 0.1;
+      updateTimerBarUI();
+      if (gameState.timeLeft <= 0) {
+        stopQuestionTimer();
+        handleTimeOutOrWrong(-1, true);
+      }
+    }, 100);
+  }
+}
+
+function speakCurrentQuestion() {
+  if (gameState.currentQuestion) {
+    audio.speak(gameState.currentQuestion.speakStr);
+  }
+}
+
+function updateTimerBarUI() {
+  const pct = Math.max(0, (gameState.timeLeft / gameState.maxTimePerQ) * 100);
+  document.getElementById('quiz-timer-bar').style.width = `${pct}%`;
+  document.getElementById('quiz-timer-text').textContent = `${Math.ceil(gameState.timeLeft)}s`;
+}
+
+function stopQuestionTimer() {
+  if (gameState.questionTimer) {
+    clearInterval(gameState.questionTimer);
+    gameState.questionTimer = null;
+  }
+}
+
+/**
+ * Xử lý khi bé chạm chọn một đáp án
+ */
+function submitAnswer(optionIdx) {
+  if (gameState.answeringLocked || !gameState.currentQuestion) return;
+  gameState.answeringLocked = true;
+  stopQuestionTimer();
+
+  const q = gameState.currentQuestion;
+  const chosenVal = q.options[optionIdx];
+  const isCorrect = chosenVal === q.correctAnswer;
+  const key = `${q.a}_${q.b}`;
+
+  if (isCorrect) {
+    audio.playCorrect();
+    document.getElementById(`ans-btn-${optionIdx}`).classList.add('correct');
+    gameState.streak++;
+    gameState.stars += (gameState.difficulty === 'hard' ? 15 : gameState.difficulty === 'normal' ? 10 : 5);
+    gameState.masteryMap[key] = (gameState.masteryMap[key] || 0) + 1;
+    saveProgress();
+    updateHUD();
+
+    const praises = ['Giỏi quá!', 'Chính xác!', 'Tuyệt vời!', 'Xuất sắc!', 'Siêu đỉnh!'];
+    const praise = praises[Math.floor(Math.random() * praises.length)];
+    document.getElementById('quiz-feedback-text').textContent = `🌟 ${praise} ${q.fullExplainSpeak}!`;
+    document.getElementById('quiz-feedback-text').className = 'text-xs sm:text-sm font-black text-emerald-400 mt-1';
+    audio.speak(praise);
+
+    if (gameState.currentView === 'assembly') {
+      // Bắn tia năng lượng 3D vào mảnh ghép đang mở khóa
+      spawnBattleProjectile3D(
+        new THREE.Vector3(0, 0.5, 4.5),
+        new THREE.Vector3(0, 2.0, 0),
+        ISLANDS_DATA[gameState.activeIslandId].heroAccent,
+        () => {
+          gameState.currentQIndex++;
+          setTimeout(presentNextQuestion, 450);
+        }
+      );
+    } else if (gameState.currentView === 'boss') {
+      // Anh hùng tung chưởng lực 3D tấn công Boss!
+      performHeroAttackBoss();
+    }
+  } else {
+    handleTimeOutOrWrong(optionIdx, false);
+  }
+}
+
+function handleTimeOutOrWrong(optionIdx, isTimeout) {
+  audio.playWrong();
+  const q = gameState.currentQuestion;
+  const key = `${q.a}_${q.b}`;
+  gameState.streak = 0;
+  gameState.masteryMap[key] = Math.min(0, (gameState.masteryMap[key] || 0) - 1);
+  saveProgress();
+
+  if (optionIdx >= 0 && document.getElementById(`ans-btn-${optionIdx}`)) {
+    document.getElementById(`ans-btn-${optionIdx}`).classList.add('wrong');
+  }
+  // Tô xanh đáp án đúng để bé ghi nhớ ngay
+  q.options.forEach((v, idx) => {
+    if (v === q.correctAnswer && document.getElementById(`ans-btn-${idx}`)) {
+      document.getElementById(`ans-btn-${idx}`).classList.add('correct');
+    }
+  });
+
+  const prefix = isTimeout ? '⏰ Hết giờ rồi!' : '💡 Chưa đúng rồi!';
+  document.getElementById('quiz-feedback-text').textContent = `${prefix} Đáp án đúng là ${q.correctAnswer} (${q.fullExplainSpeak})`;
+  document.getElementById('quiz-feedback-text').className = 'text-xs sm:text-sm font-black text-rose-300 mt-1';
+  audio.speak(`Nhớ nhé: ${q.fullExplainSpeak}`);
+
+  if (gameState.currentView === 'assembly') {
+    // Đưa câu sai quay lại cuối hàng đợi của chặng để bé ôn lại ngay
+    gameState.questionsQueue.push(buildQuestionObj(q.a, q.b, q.mode));
+    gameState.currentQIndex++;
+    setTimeout(presentNextQuestion, 1900);
+  } else if (gameState.currentView === 'boss') {
+    // Boss phản đòn sang Anh Hùng
+    performBossCounterAttack();
+  }
+}
+
+/**
+ * Hoàn thành 1 mảnh ghép Anh Hùng 3D
+ */
+function completeCurrentAssemblyPiece() {
+  const islandId = gameState.activeIslandId;
+  const isl = ISLANDS_DATA[islandId];
+  const prog = gameState.islandsProgress[islandId];
+
+  const pieceIdx = prog.pieces;
+  prog.pieces = Math.min(5, prog.pieces + 1);
+  gameState.stars += 30;
+  saveProgress();
+  updateHUD();
+
+  // Mở khóa chất liệu thật cho mảnh ghép 3D trên bệ thờ
+  if (heroPiecesMeshes[pieceIdx]) {
+    heroPiecesMeshes[pieceIdx].traverse(child => {
+      if (child.isMesh && child.userData.origMat) {
+        child.material = child.userData.origMat;
+        child.castShadow = true;
+      }
+    });
+  }
+  spawnExplosionParticles3D(new THREE.Vector3(0, 2.0, 0), isl.heroAccent, 38);
+  audio.playVictory();
+  renderAssemblyProgressUI();
+
+  if (prog.pieces >= 5) {
+    // Đã lắp đủ 5/5 mảnh ghép -> Anh Hùng thức tỉnh hoàn toàn!
+    launchConfetti();
+    showResultModal({
+      icon: '🦸',
+      title: `${isl.heroName.toUpperCase()} THỨC TỈNH!`,
+      desc: `Chúc mừng ${gameState.playerName}! Bé đã lắp đủ 5/5 mảnh ghép cho ${isl.heroName}. Hãy cùng anh hùng đánh bại ${isl.bossName}!`,
+      reward: '+30 ⭐ & Mở Khóa Anh Hùng',
+      primaryText: `⚔️ Khiêu Chiến ${isl.bossName}!`,
+      showSecondary: true,
+      onPrimary: () => {
+        stopConfetti();
+        startBossBattle(islandId);
+      }
+    });
+  } else {
+    showResultModal({
+      icon: '🧩',
+      title: `MỞ KHÓA MẢNH ${prog.pieces}/5!`,
+      desc: `Bé đã lắp thành công bộ phận "${PIECE_NAMES[pieceIdx]}" cho ${isl.heroName}!`,
+      reward: '+30 ⭐ Ngôi Sao Trí Tuệ',
+      primaryText: `Săn Mảnh Tiếp Theo (${prog.pieces + 1}/5) →`,
+      showSecondary: true,
+      onPrimary: () => {
+        startAssemblyStageFromStudy();
+      }
+    });
+  }
+}
+
+/**
+ * ============================================================================
+ * 8. ĐẤU BOSS TỪNG ĐẢO & TRẬN CHIẾN 8 ANH HÙNG ĐÁNH TRÙM CUỐI
+ * ============================================================================
+ */
+function startBossBattle(islandId) {
+  gameState.activeIslandId = islandId;
+  gameState.currentView = 'boss';
+  gameState.streak = 0;
+
+  const isFinalBoss = islandId === 8;
+  const isl = ISLANDS_DATA[islandId];
+
+  // Thiết lập máu (HP) theo độ khó
+  gameState.heroMaxHP = 100;
+  gameState.heroHP = 100;
+  if (isFinalBoss) {
+    gameState.bossMaxHP = gameState.difficulty === 'easy' ? 160 : gameState.difficulty === 'normal' ? 220 : 280;
+  } else {
+    gameState.bossMaxHP = gameState.difficulty === 'easy' ? 80 : gameState.difficulty === 'normal' ? 120 : 160;
+  }
+  gameState.bossHP = gameState.bossMaxHP;
+
+  worldMapGroup.visible = false;
+  stageArenaGroup.visible = true;
+  setupStageArena3D(islandId, 'boss');
+
+  document.getElementById('screen-map').classList.add('hidden');
+  document.getElementById('screen-battle').classList.remove('hidden');
+  document.getElementById('screen-battle').classList.add('flex');
+  document.getElementById('btn-back-map').classList.remove('hidden');
+
+  // Ẩn nút xem bảng học nhanh khi đấu Trùm Cuối (tổng hợp 2-9)
+  if (isFinalBoss) {
+    document.getElementById('btn-battle-study-help').classList.add('hidden');
+  } else {
+    document.getElementById('btn-battle-study-help').classList.remove('hidden');
+  }
+
+  document.getElementById('assembly-progress-bar').classList.add('hidden');
+  document.getElementById('boss-hp-hud').classList.remove('hidden');
+
+  document.getElementById('battle-hero-name').textContent = `🦸 ${isl.heroName}`;
+  document.getElementById('battle-boss-name').textContent = `👹 ${isl.bossName}`;
+  updateBossHPBars();
+
+  generateBossQuestions(islandId);
+  presentNextQuestion();
+}
+
+function generateBossQuestions(islandId) {
+  const pool = [];
+  if (islandId === 8) {
+    // Đảo Trùm Cuối: Trộn ngẫu nhiên toàn bộ Nhân & Chia từ 2 đến 9!
+    for (let t = 2; t <= 9; t++) {
+      for (let i = 1; i <= 10; i++) {
+        pool.push(buildQuestionObj(t, i, Math.random() < 0.5 ? 'mul' : 'div'));
+      }
+    }
+  } else {
+    const n = ISLANDS_DATA[islandId].table;
+    for (let i = 1; i <= 10; i++) {
+      pool.push(buildQuestionObj(n, i, 'mul'));
+      pool.push(buildQuestionObj(n, i, 'div'));
+    }
+  }
+  gameState.questionsQueue = shuffleArray(pool);
+  gameState.currentQIndex = 0;
+}
+
+function updateBossHPBars() {
+  const heroPct = Math.max(0, (gameState.heroHP / gameState.heroMaxHP) * 100);
+  const bossPct = Math.max(0, (gameState.bossHP / gameState.bossMaxHP) * 100);
+
+  document.getElementById('battle-hero-hp-fill').style.width = `${heroPct}%`;
+  document.getElementById('battle-hero-hp-text').textContent = `${Math.max(0, gameState.heroHP)}/${gameState.heroMaxHP}`;
+
+  document.getElementById('battle-boss-hp-fill').style.width = `${bossPct}%`;
+  document.getElementById('battle-boss-hp-text').textContent = `${Math.max(0, gameState.bossHP)}/${gameState.bossMaxHP}`;
+}
+
+function performHeroAttackBoss() {
+  const isFinal = gameState.activeIslandId === 8;
+  const damage = 20 + Math.min(15, (gameState.streak - 1) * 5); // Combo tăng sát thương chí mạng!
+
+  let startPos = new THREE.Vector3(-2.2, 2.3, 0);
+  let orbColor = ISLANDS_DATA[gameState.activeIslandId].heroAccent;
+
+  if (isFinal && allianceHeroesGroup) {
+    // Chọn ngẫu nhiên 1 trong 8 Anh Hùng lao lên tung tuyệt chiêu nguyên tố!
+    const randHeroIdx = Math.floor(Math.random() * 8);
+    const chosenHeroMesh = allianceHeroesGroup.children[randHeroIdx];
+    startPos = chosenHeroMesh.position.clone().add(new THREE.Vector3(0.6, 1.4, 0));
+    orbColor = ISLANDS_DATA[randHeroIdx].heroAccent;
+  }
+
+  const endPos = isFinal ? new THREE.Vector3(3.5, 2.6, 0) : new THREE.Vector3(2.4, 2.3, 0);
+
+  spawnBattleProjectile3D(startPos, endPos, orbColor, () => {
+    audio.playExplosion();
+    triggerScreenShake();
+    gameState.bossHP = Math.max(0, gameState.bossHP - damage);
+    updateBossHPBars();
+
+    if (gameState.bossHP <= 0) {
+      handleBossDefeated();
+    } else {
+      gameState.currentQIndex++;
+      setTimeout(presentNextQuestion, 450);
+    }
+  });
+}
+
+function performBossCounterAttack() {
+  const isFinal = gameState.activeIslandId === 8;
+  const bossDamage = gameState.difficulty === 'easy' ? 15 : gameState.difficulty === 'normal' ? 25 : 35;
+
+  const startPos = isFinal ? new THREE.Vector3(3.4, 2.6, 0) : new THREE.Vector3(2.2, 2.3, 0);
+  const endPos = isFinal ? new THREE.Vector3(-2.5, 2.0, 0) : new THREE.Vector3(-2.4, 2.2, 0);
+
+  spawnBattleProjectile3D(startPos, endPos, 0xf43f5e, () => {
+    audio.playExplosion();
+    triggerScreenShake();
+    gameState.heroHP = Math.max(0, gameState.heroHP - bossDamage);
+    updateBossHPBars();
+
+    if (gameState.heroHP <= 0) {
+      handleHeroDefeated();
+    } else {
+      gameState.currentQIndex++;
+      setTimeout(presentNextQuestion, 1400);
+    }
+  });
+}
+
+function handleBossDefeated() {
+  const islandId = gameState.activeIslandId;
+  const isl = ISLANDS_DATA[islandId];
+  audio.playVictory();
+  launchConfetti();
+
+  if (islandId === 8) {
+    // ĐÁNH BẠI TRÙM CUỐI CHÚA TỂ HƯ KHÔNG!
+    gameState.finalBossDefeated = true;
+    gameState.stars += 200;
+    saveProgress();
+    updateHUD();
+
+    showResultModal({
+      icon: '👑',
+      title: 'CHIẾN THẮNG VĨ ĐẠI!',
+      desc: `Chúc mừng ${gameState.playerName}! Liên Minh 8 Anh Hùng đã hợp sức đánh bại Chúa Tể Hư Không, làm chủ hoàn toàn Bảng Cửu Chương Nhân & Chia từ 2 đến 9!`,
+      reward: '+200 ⭐ Danh Hiệu Thần Đồng Toán Học',
+      primaryText: '🗺️ Khám Phá Bản Đồ Chiến Thắng',
+      showSecondary: false,
+      onPrimary: () => {
+        stopConfetti();
+        returnToWorldMap();
+      }
+    });
+  } else {
+    gameState.islandsProgress[islandId].bossDefeated = true;
+    gameState.stars += 80;
+    saveProgress();
+    updateHUD();
+
+    const all8Done = gameState.islandsProgress.every(p => p.bossDefeated);
+    showResultModal({
+      icon: '🏆',
+      title: `ĐÁNH BẠI ${isl.bossName.toUpperCase()}!`,
+      desc: all8Done
+        ? `Tuyệt vời! Bé đã giải cứu đủ 8 Anh Hùng! Cánh cổng Thành Trì Bóng Tối (Trùm Cuối) đã mở ra!`
+        : `${isl.heroName} đã gia nhập đội quân của ${gameState.playerName}! Hãy tiếp tục chinh phục các đảo còn lại nhé.`,
+      reward: '+80 ⭐ Ngôi Sao Chiến Thắng',
+      primaryText: all8Done ? '🏰 Tiến Vào Đảo Trùm Cuối!' : '🗺️ Chọn Đảo Tiếp Theo',
+      showSecondary: false,
+      onPrimary: () => {
+        stopConfetti();
+        if (all8Done) {
+          startBossBattle(8);
+        } else {
+          returnToWorldMap();
+        }
+      }
+    });
+  }
+}
+
+function handleHeroDefeated() {
+  const isl = ISLANDS_DATA[gameState.activeIslandId];
+  showResultModal({
+    icon: '🛡️',
+    title: 'HÃY THỬ LẠI NHÉ!',
+    desc: `${isl.bossName} rất mạnh! Bé có thể xem lại Bảng Cửu Chương để nạp năng lượng rồi khiêu chiến lại ngay.`,
+    reward: 'Không sao cả, kiên trì sẽ chiến thắng!',
+    primaryText: '⚔️ Đấu Lại Ngay',
+    showSecondary: true,
+    onPrimary: () => {
+      startBossBattle(gameState.activeIslandId);
+    }
+  });
+}
+
+function triggerScreenShake() {
+  const ui = document.getElementById('ui-layer');
+  ui.classList.remove('shake-effect');
+  void ui.offsetWidth;
+  ui.classList.add('shake-effect');
+}
+
+function showResultModal({ icon, title, desc, reward, primaryText, showSecondary, onPrimary }) {
+  const modal = document.getElementById('result-modal');
+  document.getElementById('res-icon').textContent = icon;
+  document.getElementById('res-title').textContent = title;
+  document.getElementById('res-desc').textContent = desc;
+  document.getElementById('res-reward-badge').textContent = reward;
+
+  const secBtn = document.getElementById('res-secondary-btn');
+  if (showSecondary) secBtn.classList.remove('hidden');
+  else secBtn.classList.add('hidden');
+
+  const priBtn = document.getElementById('res-primary-btn');
+  priBtn.textContent = primaryText;
+  priBtn.onclick = () => {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    if (onPrimary) onPrimary();
+  };
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+/**
+ * ============================================================================
+ * 9. BẢNG VÀNG TIẾN ĐỘ (HEATMAP 8x10) & GÓC PHỤ HUYNH
+ * ============================================================================
+ */
+function openHeatmapModal() {
+  audio.playClick();
+  const grid = document.getElementById('heatmap-grid');
+
+  // Hàng tiêu đề 1..10
+  let html = `<div class="bg-slate-950 text-amber-400 p-1.5 rounded">× / ÷</div>`;
+  for (let i = 1; i <= 9; i++) {
+    html += `<div class="bg-slate-950 text-amber-300 p-1.5 rounded">${i}</div>`;
+  }
+
+  for (let a = 2; a <= 9; a++) {
+    html += `<div class="bg-slate-950 text-sky-300 p-1.5 rounded">Bảng ${a}</div>`;
+    for (let b = 1; b <= 9; b++) {
+      const score = gameState.masteryMap[`${a}_${b}`] || 0;
+      let cellCls = 'bg-slate-800 border border-slate-700 text-slate-400';
+      if (score >= 3) cellCls = 'bg-emerald-500 text-slate-950';
+      else if (score >= 1) cellCls = 'bg-amber-400 text-slate-950';
+      else if (score < 0) cellCls = 'bg-rose-500 text-white';
+
+      html += `
+        <div class="p-1.5 rounded ${cellCls}" title="${a} × ${b} = ${a * b}">
+          ${a}×${b}=${a * b}
+        </div>
+      `;
+    }
+  }
+
+  grid.innerHTML = html;
+  const modal = document.getElementById('heatmap-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeHeatmapModal() {
+  const modal = document.getElementById('heatmap-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function openParentModal() {
+  audio.playClick();
+  document.getElementById('parent-name-input').value = gameState.playerName;
+  const modal = document.getElementById('parent-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeParentModal() {
+  const modal = document.getElementById('parent-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function saveParentName() {
+  const val = document.getElementById('parent-name-input').value.trim();
+  if (val) {
+    gameState.playerName = val;
+    saveProgress();
+    updateHUD();
+    audio.playCorrect();
+  }
+  closeParentModal();
+}
+
+function unlockAllForPreview() {
+  gameState.islandsProgress = Array.from({ length: 8 }, () => ({ pieces: 5, bossDefeated: true }));
+  gameState.stars += 500;
+  saveProgress();
+  updateHUD();
+  updateMapVisualStates();
+  if (gameState.currentView === 'map') renderWorldMapCards();
+  audio.playVictory();
+  closeParentModal();
+}
+
+function resetAllProgress() {
+  localStorage.removeItem('cuu_chuong_3d_save_v1');
+  gameState.stars = 0;
+  gameState.islandsProgress = Array.from({ length: 8 }, () => ({ pieces: 0, bossDefeated: false }));
+  gameState.finalBossDefeated = false;
+  gameState.masteryMap = {};
+  saveProgress();
+  updateHUD();
+  closeParentModal();
+  returnToWorldMap();
+}
+
+/**
+ * ============================================================================
+ * 10. HIỆU ỨNG PHÁO HOA CHÚC MỪNG
+ * ============================================================================
+ */
+let confettiAnimId = null;
+function launchConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const colors = ['#facc15', '#34d399', '#38bdf8', '#fb7185', '#c084fc', '#fb923c'];
+  const particles = Array.from({ length: 140 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height - canvas.height,
+    w: Math.random() * 10 + 5,
+    h: Math.random() * 6 + 4,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    speedY: Math.random() * 3.5 + 2,
+    speedX: (Math.random() - 0.5) * 3,
+    angle: Math.random() * 360,
+    spin: (Math.random() - 0.5) * 10
+  }));
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      p.y += p.speedY;
+      p.x += p.speedX;
+      p.angle += p.spin;
+      if (p.y > canvas.height) {
+        p.y = -15;
+        p.x = Math.random() * canvas.width;
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.angle * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+    confettiAnimId = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+function stopConfetti() {
+  if (confettiAnimId) {
+    cancelAnimationFrame(confettiAnimId);
+    confettiAnimId = null;
+  }
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+window.addEventListener('resize', () => {
+  const canvas = document.getElementById('confetti-canvas');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+
+// Khởi động toàn bộ hệ thống khi tải xong trang
+window.onload = function () {
+  loadProgress();
+  initThreeEngine();
+};
+</script>
+</body>
+</html>
